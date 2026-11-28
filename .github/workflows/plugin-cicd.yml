@@ -17,9 +17,9 @@ permissions:
 
 jobs:
   plugin-ci:
-    uses: BigStartByXuyb/cicd/.github/workflows/plugin-marketplace.yml@19899aef0f5a72f2020d91632b19f43844752eb8
+    uses: BigStartByXuyb/cicd/.github/workflows/plugin-marketplace.yml@7f4b58d22a494d5cbcc5e35dfc5cf536dad091d0
     with:
-      ci_ref: 19899aef0f5a72f2020d91632b19f43844752eb8
+      ci_ref: 7f4b58d22a494d5cbcc5e35dfc5cf536dad091d0
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
