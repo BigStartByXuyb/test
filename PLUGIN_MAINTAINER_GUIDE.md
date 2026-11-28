@@ -54,7 +54,7 @@ GitLab MR 的 `data_ai/cicd` `main` 流水线是本仓库唯一权威合并门�
 
 ### 共享流水线测试范围
 
-共享测试作业定义在外部 `data_ai/cicd`。核对时使用 GitLab 子流水线记录的中央配置提交；本地已验证的中央配置提交为 `157b4bc3c055791567ad6e370ba7c4f4a9b91306`，其中插件作业名为 `plugin:runtime-js` 和 `plugin:runtime-pwsh`，分别按 `plugins -path '*/scripts/tests/*.test.js'` 与 `plugins -path '*/skills/*/scripts/tests/*.tests.ps1'` 发现用例。中央 `main` 可前进；共享作业或用例发现范围变化时同步更新本段和本地校验清单。
+共享测试作业定义在外部 `data_ai/cicd`。核对时使用 GitLab 子流水线记录的中央配置提交；本地已验证的中央配置提交为 `ed9e256dd47bdec2672a614cab184c85fb53b81b`，其中插件作业名为 `plugin:runtime-js` 和 `plugin:runtime-pwsh`，分别按 `plugins -path '*/scripts/tests/*.test.js'` 与 `plugins -path '*/skills/*/scripts/tests/*.tests.ps1'` 发现用例。中央 `main` 可前进；共享作业或用例发现范围变化时同步更新本段和本地校验清单。
 
 对映射文档、映射表或变体规则的改动，还必须按页面规则执行映射覆盖审计。先进入插件目录，再运行：
 
