@@ -3,20 +3,11 @@ name: Plugin CI/CD
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, review_requested]
-    paths:
-      - 'AGENTS.md'
-      - 'plugins/**'
-      - '.claude-plugin/**'
-      - '.github/workflows/plugin-cicd.yml'
-  # 只在 PR 与 main 上跑：审计那一关要 PR 的改动上下文，在 tag 上跑不出有效报告。
+  # 自动触发覆盖所有 PR 与 main 推送：审计需要完整变更上下文，在 tag 上跑不出有效报告。
+  # workflow_dispatch 用于维护者显式补跑。
   # tag 上发发布件那条在 plugin-release.yml：它按 tag 打包、核对该 tag 里的插件版本与包内容。
   push:
     branches: [main]
-    paths:
-      - 'AGENTS.md'
-      - 'plugins/**'
-      - '.claude-plugin/**'
-      - '.github/workflows/plugin-cicd.yml'
   workflow_dispatch:
 
 permissions:
@@ -26,9 +17,9 @@ permissions:
 
 jobs:
   plugin-ci:
-    uses: BigStartByXuyb/cicd/.github/workflows/plugin-marketplace.yml@01bb62a459fa29f68f00ac39cd42c8710a7be006
+    uses: BigStartByXuyb/cicd/.github/workflows/plugin-marketplace.yml@19899aef0f5a72f2020d91632b19f43844752eb8
     with:
-      ci_ref: 01bb62a459fa29f68f00ac39cd42c8710a7be006
+      ci_ref: 19899aef0f5a72f2020d91632b19f43844752eb8
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
