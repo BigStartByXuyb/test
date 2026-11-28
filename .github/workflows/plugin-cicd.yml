@@ -17,12 +17,11 @@ permissions:
 
 jobs:
   plugin-ci:
-    uses: BigStartByXuyb/cicd/.github/workflows/plugin-marketplace.yml@7f4b58d22a494d5cbcc5e35dfc5cf536dad091d0
+    uses: BigStartByXuyb/cicd/.github/workflows/plugin-marketplace.yml@989665093c375c678d30bcbb9365f1ed51494a2e
     with:
-      ci_ref: 7f4b58d22a494d5cbcc5e35dfc5cf536dad091d0
+      ci_ref: 989665093c375c678d30bcbb9365f1ed51494a2e
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
       FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
-      FEISHU_DEFAULT_CHAT_ID: ${{ secrets.FEISHU_DEFAULT_CHAT_ID }}
       FEISHU_RECIPIENT_MAP_JSON: ${{ secrets.FEISHU_RECIPIENT_MAP_JSON }}
