@@ -1,7 +1,7 @@
 {
   "_meta": {
     "source": "references/rules/structure.json",
-    "note": "结构规则：不依赖某个 MasterGo 库，按 DSL 形状判定（表格签名、item 行、GROUP 展平、底部栏）。库可在 libraries/<id>/rules-overlay.json 里覆盖参数。"
+    "note": "结构规则：不依赖某个 MasterGo 库，按 DSL 形状判定（表格结构签名、item 行、底部栏 layoutRules）。库可在 libraries/<id>/rules-overlay.json 里只写差异，加载器按顶层键深合并。"
   },
   "tableTemplates": {
     "match": {
@@ -45,7 +45,7 @@
         "style": null,
         "iconPolicy": "none",
         "childPolicy": "columns-from-page-mapping",
-        "requiredAttrsNote": "本变体不再登记 requiredAttrs：必写字段集的唯一登记点是本文件顶层的 controlTypeRequiredAttrs.DataGrid（生成器与校验器都只读那一处），此处重复登记会造成第二个真值点。",
+        "requiredAttrsNote": "本族不登记 requiredAttrs；必写字段集的唯一登记点是路线写入表 references/adapters/mtslg-iocontrol/mtslg-iocontrol-map.json 的 controlTypeRequiredAttrs.DataGrid（生成器与校验器只读那一处；结构规则表不重复登记，否则会制造第二登记点）。",
         "slots": [
           {
             "slot": "table",

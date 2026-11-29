@@ -12,7 +12,7 @@
 // 页面级自由绘制）没有任何发射点引用它们；登记了就是 Icons.xaml 里的死资源。
 //
 // 取值一律从真值源读，本文件不另立枚举：
-//   iconPolicy / layoutRules.bottomBar.*  → references/adapters/mtslg-iocontrol/mtslg-iocontrol-map.json
+//   iconPolicy → 所选库的 references/libraries/<库>/components.json；layoutRules.bottomBar.* → references/rules/structure.json
 //   宿主壳标记词                          → scripts/lib/mastergo-rules.js（isHostShellName，唯一实现）
 //
 // 结论字段：{ register, basis, family, variant, instanceRef, source, matchedName }

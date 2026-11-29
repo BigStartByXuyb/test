@@ -1,6 +1,6 @@
 # 作业A（Mw WPF）页面格式
 
-本文是作业A 的页面格式口径：页面骨架、布局规则与 ViewModel 契约。**类型判定不在本文**——设计稿组件集/变体 → `ControlType` + 槽位由共享表 `references/libraries/laser/components.json` 唯一决定；同一类型在 WPF 这一侧怎么写由 `mw-wpf-map.json` 唯一决定。
+本文是作业A 的页面格式口径：页面骨架、布局规则与 ViewModel 契约。**类型判定不在本文**——设计稿组件集/变体 → `ControlType` + 槽位由所选库的 `references/libraries/<库>/components.json` 决定、结构性表格由 `references/rules/structure.json` 决定，合并入口是 `references/libraries/<库>/type-map.json`；同一类型在 WPF 这一侧怎么写由 `mw-wpf-map.json` 唯一决定。
 
 ## 1. 页面骨架
 

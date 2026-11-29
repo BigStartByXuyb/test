@@ -56,6 +56,21 @@ for (const kind of kinds) {
     "EMIT_KINDS 登记了 " + kind + "，但生成器源码里找不到它的分派条件（`emitKind === \"" + kind + "\"`）");
 }
 
+// 4b) 各发射方式依赖的 emit 参数必须齐（缺了会让发射静默退化）。
+const REQUIRED_EMIT_PARAMS = {
+  table: ["slot"],
+  controlButton: ["slot"],
+  controlInput: ["slot", "valueText"],
+  controlChoice: ["slot"],
+  container: ["slot"],
+};
+for (const [family, spec] of families) {
+  for (const key of (REQUIRED_EMIT_PARAMS[spec.emit.kind] || [])) {
+    assert.ok(spec.emit[key] !== undefined,
+      "族 " + family + " 的 emit 缺必填参数 " + key + "（kind=" + spec.emit.kind + "）");
+  }
+}
+
 // 5) emit 子字段必须有消费者：controlButton 的取值规则从 emit 读，生成器不得再硬编码。
 for (const needle of ["emitConf.valueText", "emitConf.extraText", "emitConf.icon", "emitConf.slot"]) {
   assert.ok(generatorSource.includes(needle),

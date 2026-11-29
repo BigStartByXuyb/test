@@ -42,7 +42,8 @@ param(
     [ValidateSet('mtslg-iocontrol', 'mw-wpf')]
     [string] $Mode = 'mtslg-iocontrol',
     # 组件库：references/libraries/<库>/ 下的库表；一次运行只加载这一个库（同名族不会互串）。
-    [string] $Library = 'laser',
+    # 解析顺序：显式 -Library > 环境变量 MASTERGO_LIBRARY > 默认 laser（不让默认值覆盖环境变量）。
+    [string] $Library = '',
     [string] $Progress = '1',
     [string] $StopAfter = '',
     [switch] $Overwrite,
@@ -63,6 +64,11 @@ Set-StrictMode -Version Latest
 # 布局：本文件在 <skill>/scripts/entry/ 下，脚本根是它的父目录，skill 根再上一层；工作目录即目标项目。
 if (-not $SkillRoot) { $SkillRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 # 组件库：确认库表存在且已登记组件族（fail-closed），再把库名交给加载器（MASTERGO_LIBRARY 是唯一入口）。
+# 解析顺序：显式 -Library > 环境变量 MASTERGO_LIBRARY > 默认 laser。
+if (-not ($PSBoundParameters.ContainsKey('Library') -and $Library)) {
+    if ($env:MASTERGO_LIBRARY) { $Library = [string]$env:MASTERGO_LIBRARY }
+    else { $Library = 'laser' }
+}
 $LibraryDir = Join-Path (Join-Path $SkillRoot 'references/libraries') $Library
 $LibraryComponentsPath = Join-Path $LibraryDir 'components.json'
 if (-not (Test-Path -LiteralPath $LibraryComponentsPath)) {

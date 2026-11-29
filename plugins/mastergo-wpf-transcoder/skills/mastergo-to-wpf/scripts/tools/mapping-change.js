@@ -41,7 +41,7 @@ const { spawnSync } = require("child_process");
 
 // 真值源的读取入口只有一个（见规范「新增/修改映射的同步清单」第 1 项）：
 // 校验一律走它读合并结果，不自己拼两份文件。
-const { loadTemplateMap } = require(path.join(__dirname, "..", "lib", "load-template-map.js"));
+const { loadTemplateMap, loadTemplateMapParts } = require(path.join(__dirname, "..", "lib", "load-template-map.js"));
 // 标题取值的解析只有一处实现（scripts/lib/heading-tokens.js），覆盖审计走同一份。
 const { headingValues } = require(path.join(__dirname, "..", "lib", "heading-tokens.js"));
 
@@ -49,8 +49,6 @@ const SKILL_ROOT = path.join(__dirname, "..", "..");
 const PLUGIN_ROOT = path.join(SKILL_ROOT, "..", "..");
 const SCRIPTS_DIR = path.join(SKILL_ROOT, "scripts");
 
-const SHARED_MAP = path.join(SKILL_ROOT, "references", "libraries", "laser", "components.json");
-const RULES_MAP = path.join(SKILL_ROOT, "references", "rules", "structure.json");
 const ROUTE_MAP = path.join(SKILL_ROOT, "references", "adapters", "mtslg-iocontrol", "mtslg-iocontrol-map.json");
 const LAYOUT_DOC = path.join(SKILL_ROOT, "references", "adapters", "mtslg-iocontrol", "feishu-layout-mapping.md");
 const COMPONENT_DOC = path.join(SKILL_ROOT, "references", "adapters", "mtslg-iocontrol", "feishu-component-library-mapping.md");
@@ -60,17 +58,15 @@ const BOTTOM_BAR_FAMILY = "layoutRules.bottomBar";
 // 族在哪个文件里：结构规则表里登记的族（layoutRules、tableTemplates 等）在 rules/structure.json，
 // 其余组件族在所选库的组件表里。
 function mapFileFor(familyKey, args) {
+  // 定位与合并共用加载器解析（不自行 JSON.parse 真值源）。
   const topKey = String(familyKey).split(".")[0];
-  const rules = JSON.parse(fs.readFileSync(RULES_MAP, "utf8"));
-  if (Object.prototype.hasOwnProperty.call(rules, topKey)) return RULES_MAP;
+  const parts = loadTemplateMapParts(ROUTE_MAP);
+  if (parts.rules && Object.prototype.hasOwnProperty.call(parts.rules, topKey)) return parts.rulesPath;
   const library = String((args && args.library) || process.env.MASTERGO_LIBRARY || "laser").trim();
-  const libPath = path.join(SKILL_ROOT, "references", "libraries", library, "components.json");
-  if (!fs.existsSync(libPath)) fail("组件库不存在: " + library + "（缺 " + libPath + "）");
-  const lib = JSON.parse(fs.readFileSync(libPath, "utf8"));
-  if (!Object.prototype.hasOwnProperty.call(lib, topKey)) {
+  if (!parts.library || !Object.prototype.hasOwnProperty.call(parts.library, topKey)) {
     fail("族 " + familyKey + " 不在组件库 " + library + " 里", "不回退到其它库；用 --library <库> 指定正确库，或先在库表登记该族");
   }
-  return libPath;
+  return parts.libraryPath;
 }
 const SECTION_PREFIX = "### 变体：";
 const COUNT_LINE_RE = /(`layoutRules\.bottomBar\.variants`\s*共\s*)(\d+)(\s*个)/;

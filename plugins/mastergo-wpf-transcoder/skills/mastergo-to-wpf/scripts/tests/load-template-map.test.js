@@ -8,6 +8,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 const { loadTemplateMap } = require(path.join(__dirname, "..", "lib", "load-template-map.js"));
 
 const SKILL = path.join(__dirname, "..", "..");
@@ -80,5 +81,32 @@ else process.env.MASTERGO_LIBRARY = previousLibrary;
 assert.ok(!dicingMap.cameraTemplates, "空库不得被 familyOverlays 拼出 cameraTemplates 半成品族");
 assert.ok(!dicingMap.infoGroupTemplates, "空库不得被 familyOverlays 拼出 infoGroupTemplates 半成品族");
 assert.ok(dicingMap.tableTemplates && dicingMap.layoutRules, "结构规则仍要合并进空库");
+
+// 7) 库级 rules-overlay 只写差异：深合并后同族的其它子键必须保留
+const savedLibraryEnv = process.env.MASTERGO_LIBRARY;
+delete process.env.MASTERGO_LIBRARY;
+const overlayRoot = fs.mkdtempSync(path.join(os.tmpdir(), "mg-overlay-"));
+const overlayLib = path.join(overlayRoot, "libraries", "demo");
+fs.mkdirSync(overlayLib, { recursive: true });
+fs.writeFileSync(path.join(overlayRoot, "rules.json"), JSON.stringify({
+  tableTemplates: { match: { structural: {} }, variants: { Table: {} }, emit: { kind: "table", slot: "table" }, columnControlTypePolicy: { decision: "old" } }
+}));
+fs.writeFileSync(path.join(overlayLib, "components.json"), JSON.stringify({
+  componentTemplates: { match: { property: "x" }, variants: { A: {} }, emit: { kind: "buttonGroup" } }
+}));
+fs.writeFileSync(path.join(overlayLib, "rules-overlay.json"), JSON.stringify({
+  tableTemplates: { columnControlTypePolicy: { decision: "new" } }
+}));
+const overlayRoute = path.join(overlayLib, "..", "route.json");
+fs.writeFileSync(overlayRoute, JSON.stringify({
+  extends: "./demo/components.json",
+  structureRules: "../rules.json"
+}));
+const overlayMerged = loadTemplateMap(overlayRoute);
+assert.strictEqual(overlayMerged.tableTemplates.columnControlTypePolicy.decision, "new", "overlay 的子键必须覆盖");
+assert.ok(overlayMerged.tableTemplates.match && overlayMerged.tableTemplates.variants && overlayMerged.tableTemplates.emit,
+  "只写差异时，同族的 match / variants / emit 必须保留（深合并）");
+fs.rmSync(overlayRoot, { recursive: true, force: true });
+if (savedLibraryEnv !== undefined) process.env.MASTERGO_LIBRARY = savedLibraryEnv;
 
 console.log("PASS 映射表拆分（结构规则 + 库组件表 + 路线写入规则 + 加载器）回归测试");
