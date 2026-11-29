@@ -685,7 +685,7 @@
   "_nested": {
     "description": "布局分组（无控件语义）：保持层级时用无 ControlType 的子 IOContorl 标签（与根节点同形）；框架是否支持需运行时验证，不支持则展平并把子坐标重基于最近有效父容器"
   },
-  "extends": "../../component-types.json",
+  "extends": "../../libraries/laser/components.json",
   "familyOverlays": {
     "cameraTemplates": {
       "mtslgAlwaysWrittenAttrs": [
@@ -730,5 +730,7 @@
         "note": "DataGrid 的列子节点是**列定义**，不是页面控件：按设计器模板发射固定几何（Left=0 / Top=0 / Height=45，不写 Width），属性只发射 Value（列标题，来自表头文本）加恒写 IOName 空占位，不套用 controlTypeRequiredAttrs（那是页面控件的字段集）。列顺序 = 表头文本从左到右；列数 = 表头可见文本数（没有「隐藏主键列」这类额外列——本族不为列发射 IOVisible，除非将来为它在 columnTemplate 登记来源判据与发射口径）。"
       }
     }
-  }
+  },
+  "library": "laser",
+  "structureRules": "../../rules/structure.json"
 }

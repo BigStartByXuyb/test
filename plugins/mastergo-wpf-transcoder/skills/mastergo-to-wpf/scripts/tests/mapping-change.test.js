@@ -15,13 +15,18 @@ const { loadTemplateMap } = require(path.join(__dirname, "..", "lib", "load-temp
 
 const TOOL = path.join(__dirname, "..", "tools", "mapping-change.js");
 const SKILL_ROOT = path.join(__dirname, "..", "..");
-const SHARED_MAP = path.join(SKILL_ROOT, "references", "component-types.json");
+const SHARED_MAP = path.join(SKILL_ROOT, "references", "libraries", "laser", "components.json");
+const RULES_MAP = path.join(SKILL_ROOT, "references", "rules", "structure.json");
 const ROUTE_MAP = path.join(SKILL_ROOT, "references", "adapters", "mtslg-iocontrol", "mtslg-iocontrol-map.json");
 const LAYOUT_DOC = path.join(SKILL_ROOT, "references", "adapters", "mtslg-iocontrol", "feishu-layout-mapping.md");
 
 const tool = require(TOOL);
 const merged = loadTemplateMap(ROUTE_MAP);
 const sharedLines = fs.readFileSync(SHARED_MAP, "utf8").split(/\r?\n/);
+const rulesLines = fs.readFileSync(RULES_MAP, "utf8").split(/\r?\n/);
+const rulesTopKeys = new Set(Object.keys(JSON.parse(fs.readFileSync(RULES_MAP, "utf8"))));
+// 族在哪个文件里：结构规则表里登记的族（layoutRules、tableTemplates 等）在 rules/structure.json。
+function linesFor(key) { return rulesTopKeys.has(String(key).split(".")[0]) ? rulesLines : sharedLines; }
 const layoutLines = fs.readFileSync(LAYOUT_DOC, "utf8").split(/\r?\n/);
 
 // fail() 走 process.exit(2)，停止路径只能在子进程里断言。
@@ -137,6 +142,7 @@ assert.strictEqual(underflow.status, 2, "数词减到 0 必须停下");
 // ---------- 族分派 ----------
 const families = tool.componentFamilyKeys(merged);
 assert.deepStrictEqual(families, [
+  "tableTemplates",
   "componentTemplates",
   "rightSidebarTemplates",
   "rightSidebarComponentTemplates",
@@ -145,8 +151,7 @@ assert.deepStrictEqual(families, [
   "selectionTemplates",
   "infoGroupTemplates",
   "cameraTemplates",
-  "mainMenuTemplates",
-  "tableTemplates"
+  "mainMenuTemplates"
 ]);
 assert.ok(!families.includes("_meta"), "私有键不是族");
 assert.ok(!families.includes("layoutRules"), "layoutRules 不是组件库族（bottomBar 单独一种形态）");
@@ -171,10 +176,11 @@ function directEntryCount(lines, block) {
   return count;
 }
 for (const key of tool.availableFamilies(merged)) {
-  const block = tool.variantsBlockFor(sharedLines, key);
+  const lines = linesFor(key);
+  const block = tool.variantsBlockFor(lines, key);
   assert.ok(block.start > 0 && block.end > block.start, key + " 的 variants 块要定位得到");
   assert.strictEqual(
-    directEntryCount(sharedLines, block),
+    directEntryCount(lines, block),
     Object.keys(tool.familyVariants(merged, key)).length,
     key + " 的 variants 块内直接条目数要与合并结果一致（说明没串到别的族）"
   );

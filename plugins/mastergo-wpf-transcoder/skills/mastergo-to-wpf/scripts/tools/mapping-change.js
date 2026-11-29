@@ -49,13 +49,21 @@ const SKILL_ROOT = path.join(__dirname, "..", "..");
 const PLUGIN_ROOT = path.join(SKILL_ROOT, "..", "..");
 const SCRIPTS_DIR = path.join(SKILL_ROOT, "scripts");
 
-const SHARED_MAP = path.join(SKILL_ROOT, "references", "component-types.json");
+const SHARED_MAP = path.join(SKILL_ROOT, "references", "libraries", "laser", "components.json");
+const RULES_MAP = path.join(SKILL_ROOT, "references", "rules", "structure.json");
 const ROUTE_MAP = path.join(SKILL_ROOT, "references", "adapters", "mtslg-iocontrol", "mtslg-iocontrol-map.json");
 const LAYOUT_DOC = path.join(SKILL_ROOT, "references", "adapters", "mtslg-iocontrol", "feishu-layout-mapping.md");
 const COMPONENT_DOC = path.join(SKILL_ROOT, "references", "adapters", "mtslg-iocontrol", "feishu-component-library-mapping.md");
 const PLUGIN_JSON = path.join(PLUGIN_ROOT, ".claude-plugin", "plugin.json");
 
 const BOTTOM_BAR_FAMILY = "layoutRules.bottomBar";
+// 族在哪个文件里：结构规则表里登记的族（layoutRules、tableTemplates 等）在 rules/structure.json，
+// 其余组件族在所选库的组件表里。
+function mapFileFor(familyKey) {
+  const topKey = String(familyKey).split(".")[0];
+  const rules = JSON.parse(fs.readFileSync(RULES_MAP, "utf8"));
+  return Object.prototype.hasOwnProperty.call(rules, topKey) ? RULES_MAP : SHARED_MAP;
+}
 const SECTION_PREFIX = "### 变体：";
 const COUNT_LINE_RE = /(`layoutRules\.bottomBar\.variants`\s*共\s*)(\d+)(\s*个)/;
 const ENUM_RE = /(\*\*逐个列全\*\*——)([^。]*)(。)/;
@@ -376,7 +384,7 @@ function syncSectionNumeral(lines, start, end, delta) {
  * （校验用的都是那个合并结果），这里就只剩「按原文改文本」这一件事；二是重排整份文件
  * 会让 diff 淹没真正的那一行。
  *
- * 归属同理靠锚点证明：锚点（参照条目行 / bottomBar 的 variants 块）在共享类型表原文里
+ * 归属同理靠锚点证明：锚点（参照条目行 / bottomBar 的 variants 块）在库组件表原文里
  * 找不到就停 —— 说明这个键不在本文件里，工具不去猜它在哪。
  */
 
@@ -433,9 +441,9 @@ function variantsBlockFor(lines, familyKey) {
     const hit = openRe.exec(lines[index]);
     if (hit) hits.push({ at: index, indent: hit[1] });
   }
-  if (hits.length === 0) fail("共享类型表里找不到 " + familyKey);
+  if (hits.length === 0) fail("库组件表里找不到 " + familyKey);
   if (hits.length > 1) {
-    fail("共享类型表里 " + leaf + " 出现了 " + hits.length + " 次，无法定位 " + familyKey + ".variants");
+    fail("库组件表里 " + leaf + " 出现了 " + hits.length + " 次，无法定位 " + familyKey + ".variants");
   }
   const familyEnd = blockEnd(lines, hits[0].at, hits[0].indent);
   if (familyEnd < 0) fail(familyKey + " 没有找到收尾行");
@@ -446,7 +454,7 @@ function variantsBlockFor(lines, familyKey) {
     if (close < 0) fail(familyKey + ".variants 没有找到收尾行");
     return { start: index, end: close, indent: indent };
   }
-  fail("共享类型表里找不到 " + familyKey + ".variants");
+  fail("库组件表里找不到 " + familyKey + ".variants");
   return null;
 }
 
@@ -455,7 +463,7 @@ function insertVariantEntry(mapText, familyKey, name, fields, afterName) {
   const lines = mapText.split(/\r?\n/);
   if (afterName) {
     const anchor = anchorIndentOfEntry(lines, afterName);
-    if (!anchor) fail("共享类型表里找不到参照条目「" + afterName + "」");
+    if (!anchor) fail("库组件表里找不到参照条目「" + afterName + "」");
     // 参照条目原本是不是最后一条：决定新条目要不要带逗号，以及要不要给参照条目补逗号。
     const anchorWasLast = !lines[anchor.end].replace(/\s+$/, "").endsWith(",");
     lines[anchor.end] = withTrailingComma(lines[anchor.end], true);
@@ -463,7 +471,7 @@ function insertVariantEntry(mapText, familyKey, name, fields, afterName) {
   }
   else {
     const block = variantsBlockFor(lines, familyKey);
-    if (!block) fail("共享类型表里找不到 " + familyKey + ".variants");
+    if (!block) fail("库组件表里找不到 " + familyKey + ".variants");
     // block.end - 1 === block.start 说明这个 variants 块是空的，没有条目需要补逗号。
     if (block.end - 1 > block.start) lines[block.end - 1] = withTrailingComma(lines[block.end - 1], true);
     lines.splice(block.end, 0, ...entryLines(block.indent + "  ", name, fields, true));
@@ -477,8 +485,8 @@ function removeVariantEntry(mapText, name) {
   const anchor = anchorIndentOfEntry(lines, name);
   if (!anchor) {
     fail(
-      "共享类型表里没有条目「" + name + "」",
-      "它可能只登记在路线映射表里；本工具只改共享类型表，请手工同步那一处。"
+      "库组件表里没有条目「" + name + "」",
+      "它可能只登记在路线映射表里；本工具只改库组件表，请手工同步那一处。"
     );
   }
   // 删掉的是最后一条时，前一条的尾逗号要一起收掉，否则 JSON 少一条分隔。
@@ -633,7 +641,7 @@ function commandAdd(args) {
     fail("组件库族不接受 --template", "落点由参照变体在文档里的位置决定；判不准就手工同步后跑 `mapping-change check`。");
   }
 
-  // 校验全部读加载器的合并结果（真值源的唯一读取入口）；写回只在共享类型表原文上插一条。
+  // 校验全部读加载器的合并结果（真值源的唯一读取入口）；写回只在库组件表原文上插一条。
   const variants = familyVariants(merged, familyKey);
   if (variants[name]) fail("映射表里已经有「" + name + "」");
   if (args.like && !variants[args.like]) {
@@ -647,11 +655,12 @@ function commandAdd(args) {
   if (shape === "bottomBar") editBottomBarDoc(doc, args, name);
   else editComponentDoc(doc, name, args.like);
 
-  const mapText = fs.readFileSync(SHARED_MAP, "utf8");
+  const mapFile = mapFileFor(familyKey);
+  const mapText = fs.readFileSync(mapFile, "utf8");
   const pluginText = fs.readFileSync(PLUGIN_JSON, "utf8");
   const docPath = docFileOf(shape);
   const changes = [
-    { file: SHARED_MAP, originalText: mapText, text: insertVariantEntry(mapText, familyKey, name, fields, args.like) },
+    { file: mapFile, originalText: mapText, text: insertVariantEntry(mapText, familyKey, name, fields, args.like) },
     { file: docPath, originalText: fs.readFileSync(docPath, "utf8"), text: docText(doc) },
     { file: PLUGIN_JSON, originalText: pluginText, text: bumpVersion(pluginText) }
   ];
@@ -781,11 +790,12 @@ function commandRemove(args) {
   const doc = loadDoc(docFileOf(shape));
   const note = shape === "bottomBar" ? removeBottomBarDoc(doc, name) : removeComponentDoc(doc, name);
 
-  const mapText = fs.readFileSync(SHARED_MAP, "utf8");
+  const mapFile = mapFileFor(familyKey);
+  const mapText = fs.readFileSync(mapFile, "utf8");
   const pluginText = fs.readFileSync(PLUGIN_JSON, "utf8");
   const docPath = docFileOf(shape);
   const changes = [
-    { file: SHARED_MAP, originalText: mapText, text: removeVariantEntry(mapText, name) },
+    { file: mapFile, originalText: mapText, text: removeVariantEntry(mapText, name) },
     { file: docPath, originalText: fs.readFileSync(docPath, "utf8"), text: docText(doc) },
     { file: PLUGIN_JSON, originalText: pluginText, text: bumpVersion(pluginText) }
   ];

@@ -676,7 +676,7 @@ assert.deepStrictEqual(cameraTemplateFacts.mtslgAlwaysWrittenAttrs, ["DesignPane
 assert.match(cameraTemplateFacts.mtslgComponentSetPolicy, /作业B（MTSLG IOContorl）/,
   "相机空串占位口径必须在 MTSLG 路线策略中限定到作业 B");
 const sharedCameraFacts = JSON.parse(fs.readFileSync(
-  path.join(__dirname, "..", "..", "references", "component-types.json"), "utf8"
+  path.join(__dirname, "..", "..", "references", "libraries", "laser", "components.json"), "utf8"
 )).cameraTemplates;
 assert.ok(!Object.prototype.hasOwnProperty.call(sharedCameraFacts, "mtslgAlwaysWrittenAttrs"),
   "共享相机类型不得携带 MTSLG 恒写属性");
@@ -718,7 +718,7 @@ assert.ok(innerAudit, '相机视口内部文本必须进入 textAudit（显式�
 assert.strictEqual(innerAudit.decision, 'omit', '相机内部文本必须 decision=omit');
 assert.strictEqual(innerAudit.role, 'camera-viewport-internal', '相机内部文本必须用专用 omit 角色');
 
-const sharedTypeMap = path.join(__dirname, '..', '..', 'references', 'component-types.json');
+const sharedTypeMap = path.join(__dirname, '..', '..', 'references', 'libraries', 'laser', 'components.json');
 const wpfCameraTypes = runMappingCase('camera-wpf-types', cameraDsl, [], [], sharedTypeMap);
 const wpfCameraNode = wpfCameraTypes.nodes.find(node => node.controlType === 'Camera');
 assert.ok(wpfCameraNode, '作业A 共享类型判定仍命中 Camera');

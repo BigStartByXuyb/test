@@ -4,7 +4,7 @@
 // 变体名只能有一处真值源：映射表。
 //
 // 判据：同一族的变体名被顿号/逗号连成枚举串（形态说明见 enumerationHits）。命中的文件
-// 要么本身就是真值源（共享类型表 / 路线映射表），要么必须在 scripts/lib/variant-mention-registry.json
+// 要么本身就是真值源（库组件表 / 路线映射表），要么必须在 scripts/lib/variant-mention-registry.json
 // 里登记理由。
 //
 // 背景：2026-09-29 加「底部栏/非首页-长方形」时全仓库扫描发现，同一族的名字散落在
@@ -83,7 +83,8 @@ function enumerationHits(text, names) {
 // 真值源自己当然会列出全部变体名。
 // 豁免范围必须与 routeMapFiles() 的取法同一条约定：<路线目录>/<路线目录>-map.json。
 function isTruthSource(key) {
-  return key === "skills/mastergo-to-wpf/references/component-types.json" ||
+  return /^skills\/mastergo-to-wpf\/references\/libraries\/[^/]+\/components\.json$/.test(key) ||
+    key === "skills/mastergo-to-wpf/references/rules/structure.json" ||
     /^skills\/mastergo-to-wpf\/references\/adapters\/([^/]+)\/\1-map\.json$/.test(key);
 }
 

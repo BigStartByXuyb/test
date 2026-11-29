@@ -23,7 +23,7 @@ plugins/mastergo-wpf-transcoder/
 ├─ skills/
 │  ├─ mastergo-to-wpf/             # 主 Skill：流程路由 + 参考文档 + 全部脚本
 │  │  ├─ SKILL.md                  # 唯一流程路由与硬规则总表
-│  │  ├─ references/               # 规则事实源（适配器规则、映射表、共享类型表）
+│  │  ├─ references/               # 规则事实源（结构规则、各库组件表、路线映射表）
 │  │  └─ scripts/                  # 交付链路脚本（运行时），按职责分桶
 │  │     ├─ core/                   # 与目标无关：取数、快照、显隐、运行登记表、契约与仓库门禁
 │  │     ├─ host/                   # WPF 宿主壳生成（两条路线共用）
@@ -45,7 +45,7 @@ flowchart LR
   E --> F[页面图标映射 JSON]
   C --> G[组件映射 mapping 生成]
   F --> G
-  H[共享类型表 component-types.json] --> G
+  H[所选库组件表 + 结构规则表] --> G
   H2[路线映射表 <路线>-map.json] --> G
   G --> I[模板解析: 槽位与固定字段 / 表格结构签名 → DataGrid + 列定义]
   I --> I2[作业A: Grid 布局推导 wpf-layout（分区 → 行列 → 格子）]
@@ -107,9 +107,11 @@ flowchart LR
 
 | 层 | 位置（仓库内路径一律以插件根为基准） | 作用 |
 |---|---|---|
-| 组件集 / 变体 / 槽位（跨路线共用） | `skills/mastergo-to-wpf/references/component-types.json` | **机器可读事实源**：各模板族（`match`、`variants`）、跨路线共用的 `layoutRules` |
-| 路线写入规则 | `skills/mastergo-to-wpf/references/adapters/<路线>/<路线>-map.json` | **机器可读事实源**：该路线的控件写法。作业 B 写法表声明 `extends`，与共享类型表经加载器合并；作业 A 的 `mw-wpf-map.json` 是独立的平面写法表，不声明 `extends`。 |
-| 组合映射表读取 | `skills/mastergo-to-wpf/scripts/lib/load-template-map.js` | 共享组件映射与声明 `extends` 的路线表经此入口组合；作业 B 的写入表通过 `extends` 合并共享表。作业 A 的 `adapter.json.typeMap` 是类型判定输入，`templateMap` 指向独立平面 `mw-wpf-map.json`，由 XAML 发射器、门禁与宿主按普通 JSON 读取；回归测试禁止该写入表声明 `extends` 或 `familyOverlays`。 |
+| 结构规则（与库无关） | `skills/mastergo-to-wpf/references/rules/structure.json` | **机器可读事实源**：表格结构签名、`item` 行、GROUP 展平、底部栏 `layoutRules`；某个库要不同参数时只在该库的 `rules-overlay.json` 里写差异 |
+| 库组件表（按库隔离） | `skills/mastergo-to-wpf/references/libraries/<库>/components.json` | **机器可读事实源**：该库的各模板族（`match`、`variants`、`emit.kind`）；`libraries/<库>/type-map.json` 是类型判定入口（合并结构规则与库表） |
+| 库清单 | `skills/mastergo-to-wpf/references/libraries/<库>/library.json` | 库名与 MasterGo 文件 id；一次运行只加载所选库（`run-all.ps1 -Library <库>` / `MASTERGO_LIBRARY`），同名族不会互串 |
+| 路线写入规则 | `skills/mastergo-to-wpf/references/adapters/<路线>/<路线>-map.json` | **机器可读事实源**：该路线的控件写法。作业 B 写法表声明 `extends`（指向默认库）与 `structureRules`，经加载器合并；作业 A 的 `mw-wpf-map.json` 是独立的平面写法表，不声明 `extends`。 |
+| 组合映射表读取 | `skills/mastergo-to-wpf/scripts/lib/load-template-map.js` | 按「结构规则 → 库级覆盖 → 库组件表 → 路线写入规则」合并成一份（形状与拆分前一致）；`MASTERGO_LIBRARY` 决定用哪个库。作业 A 的 `adapter.json.typeMap` 是类型判定输入（`libraries/<库>/type-map.json`），`templateMap` 指向独立平面 `mw-wpf-map.json`；回归测试禁止该写入表声明 `extends` 或 `familyOverlays`。 |
 | 组件映射说明 | `skills/mastergo-to-wpf/references/adapters/mtslg-iocontrol/feishu-component-library-mapping.md` | 模板与槽位的人读口径（与在线阅读副本同步） |
 | 页面壳层与 Layout | `skills/mastergo-to-wpf/references/adapters/mtslg-iocontrol/feishu-layout-mapping.md` | MenuItem 常驻属性、Index、设计稿标记（与在线阅读副本同步） |
 | 页面格式与验证 | `skills/mastergo-to-wpf/references/adapters/mtslg-iocontrol/mtslg-mode.md` | 坐标、TextBlock 尺寸、运行时约束、验证流程 |
@@ -176,7 +178,7 @@ DSL/mapping 文案 ──► 英文等译文由 AI 产出 translations 清单并
 | 新增控件类型的固定字段 | 路线映射表的 `controlTypeRequiredAttrs`（+ `controlTypeAttrDefaults`）；发射与校验自动跟随 |
 | 新增页面 | 写 bundle 输入清单（`dslPath`/`visibilityPath`/`iconMapPath`/`menuItems`…）→ 跑 `gen-mastergo-page-bundle.js` |
 | 新增语言 | manifest 的 `languages.locales` + 对应译文清单 |
-| 新增 Layout 行为 | 共享类型表的 `layoutRules.bottomBar`（含 `menuItemFlags`）+ 路线映射表 + `feishu-layout-mapping.md` |
+| 新增 Layout 行为 | 结构规则表的 `layoutRules.bottomBar`（含 `menuItemFlags`）+ 路线映射表 + `feishu-layout-mapping.md` |
 | 新增校验 | 加到 `validate-iocontrol-provenance.js` / `check-iocontrol-coords.js`，并补 fixture |
 
 ## 10. 环境与运行
