@@ -34,7 +34,7 @@
 
 新建页面时，Index 取当前页面底部栏中该实例的排列顺序，**从 1 起、连续编号**（第 1 个菜单项 = 1，按底部栏的视觉排列顺序）。右下角常驻分组的按钮不生成 MenuItem、也不占 Index（框架单独处理这四个按钮），因此不出现空档、不跳号。例如底部栏第 1–5 个按钮生成 MenuItem、第 6–7 个是常驻分组不生成、第 8–12 个再生成，则 Index 为 `1,2,3,4,5,6,7,8,9,10`（常驻按钮不参与编号）。不写入 Left、Top、Width、Height。重生成已有页面时同样按上述规则重排 Index；`gen-mtslg-layout.js` 对 Index 做门禁，出现重复、跳号或空档直接失败，要求重新推导清单，不沿用带空档的旧编号。**多语言键的 `menuIndex` 必须同步重排**：`languages.keys[].menuIndex` 是按「数值等于 MenuItem Index」绑定的，Index 改成连续编号后，历史清单里按旧编号（含空档的底栏槽位号）登记的 `menuIndex` 不得直接复用，必须按重排后的 Index 重新推导，否则旧编号若仍落在 `1..menuItems.length` 内会静默绑到另一个菜单项。固定模板已经声明的 `PageName`、`IOEnable`、`UserRightId` 等可选属性，目标项目未提供时保留属性并输出空字符串；当前变体没有声明的属性不新增。
 
-**MenuItem 常驻属性（恒写）**：`LangName`、`PageName`、`IOCommand`、`IOVisible`、`IOEnable` 与页面 XML 按钮族的 `PageName` / `IOVisible` / `IOCommand` / `IOEnable` 同一策略——无论变体是否声明、来源是否取到，都写出该属性；没有可靠来源时写空字符串占位，不允许因为"没取到"而丢字段。`Value` 不写（菜单文本只放在 `Name`）。常驻集合的真值源是 `mtslg-iocontrol-map.json` 的 `layoutRules.bottomBar.menuItemAlwaysWrittenAttrs`；需要额外追加时用 manifest 的 `menuItemAlwaysAttrs`（例如 `["UserRightId"]`）扩展。
+**MenuItem 常驻属性（恒写）**：`LangName`、`PageName`、`IOCommand`、`IOVisible`、`IOEnable` 与页面 XML 按钮族的 `PageName` / `IOVisible` / `IOCommand` / `IOEnable` 同一策略——无论变体是否声明、来源是否取到，都写出该属性；没有可靠来源时写空字符串占位，不允许因为"没取到"而丢字段。`Value` 不写（菜单文本只放在 `Name`）。常驻集合的真值源是 `references/rules/structure.json` 的 `layoutRules.bottomBar.menuItemAlwaysWrittenAttrs`；需要额外追加时用 manifest 的 `menuItemAlwaysAttrs`（例如 `["UserRightId"]`）扩展。
 
 **MenuItem 图标尺寸**：与页面 XML 按钮族同一规则——有 `Icon` 就必须有 `iconSize`（台账命中条目节点 bbox），发射时四舍五入写 `IconWidth` / `IconHeight`；没有图标槽位时不写 `Icon` / `IconWidth` / `IconHeight`；带 `Icon` 却没有 `iconSize` 直接失败，禁止猜尺寸。
 
@@ -43,11 +43,11 @@
 1. **红字文案 → `IsNeedRedMark="true"`**：菜单项文案 TEXT 的颜色属于红色系（实测设计稿取值 `#F8274B`；判定 R≥180 且 G≤100 且 B≤100，颜色取 TEXT 的 `_color`，取不到时回退 `fill` → styles 的值）。
 2. **左上角状态方框 → `IsShowStatus="true"`**：菜单项组件内存在左上角小方框——节点类型必须在 `GROUP` / `LAYER` 内（实测状态方框是 `GROUP` 组 2492 + 两个 `LAYER` 矩形；图标是 `INSTANCE` + `PATH`、F 键提示是 `TEXT`，因此按类型即可区分，左上角的小图标不会被误判），宽高 8–32px、相对菜单项左上角 x≤20 且 y≤20，并额外排除图标映射命中的几何子树；实测「首页-长方形」的 `组 2492` 18×18@8,8，对应公开属性 `显示开关`。
 
-两者都是**命中才发射**：未命中时**不写**该属性（`false`、空串、纯空白串都不发射）。判定参数的真值源是 `mtslg-iocontrol-map.json` 的 `layoutRules.bottomBar.menuItemFlags`——属性名（`attr`）、节点类型（`nodeTypes`）、数值阈值（`minRed` / `maxGreenBlue` / `minSize` / `maxSize` / `maxOffsetX` / `maxOffsetY`）与 `excludeIconSubtree` 都由脚本直接读取，改表即改产物。推导由 `gen-mtslg-layout-manifest.js` 完成（写进 `menuItems.isNeedRedMark` / `menuItems.isShowStatus`），发射由 `gen-mtslg-layout.js` 完成；该布尔过滤只作用于这两个标记字段，**不得影响 `IO*` 等恒写字段**（恒写字段即使取到布尔 `false` 也必须发射）。
+两者都是**命中才发射**：未命中时**不写**该属性（`false`、空串、纯空白串都不发射）。判定参数的真值源是 `references/rules/structure.json` 的 `layoutRules.bottomBar.menuItemFlags`——属性名（`attr`）、节点类型（`nodeTypes`）、数值阈值（`minRed` / `maxGreenBlue` / `minSize` / `maxSize` / `maxOffsetX` / `maxOffsetY`）与 `excludeIconSubtree` 都由脚本直接读取，改表即改产物。推导由 `gen-mtslg-layout-manifest.js` 完成（写进 `menuItems.isNeedRedMark` / `menuItems.isShowStatus`），发射由 `gen-mtslg-layout.js` 完成；该布尔过滤只作用于这两个标记字段，**不得影响 `IO*` 等恒写字段**（恒写字段即使取到布尔 `false` 也必须发射）。
 
 ## Layout 清单（menuItems）的机械推导
 
-底部栏菜单由 `gen-mtslg-layout-manifest.js` 从 DSL 快照 + 当前页面 Icon 映射 + 模板表机械推导（不人工登记），规则全部登记在 `mtslg-iocontrol-map.json` 的 `layoutRules.bottomBar`：
+底部栏菜单由 `gen-mtslg-layout-manifest.js` 从 DSL 快照 + 当前页面 Icon 映射 + 模板表机械推导（不人工登记），规则全部登记在 `references/rules/structure.json` 的 `layoutRules.bottomBar`：
 
 - **底部栏容器**：任一"直接子节点里含右下角常驻分组"的容器（不记图层 ID、不记页面路径）。
 - **变体匹配键**：`layoutRules.bottomBar.match` —— `componentName: true` 时用实例名（被引用组件的名字）当变体值；也可登记 `property: "属性名"` 改用公开属性值。一族一个键，与组件模板族同一套机制。

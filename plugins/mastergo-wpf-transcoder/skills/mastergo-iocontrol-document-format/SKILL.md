@@ -48,7 +48,7 @@ description: 强制规范 MasterGo → MTSLG IOContorl 映射文档的写法，�
 
 组件集 ID、实例 ID、图层 ID 和设计师自定义名称只用于内部来源追踪，不参与唯一匹配。来源追踪信息用于读取证据、审计和回溯，默认不要作为“来源：MasterGo 文件……”等独立正文行写入飞书映射文档；只有全文已有同类来源字段或用户明确要求时才写入。文档里需要写明组件集的真实名称；不能只写“左右结构”“上下结构”这类缩写。
 
-**一个族一个键**：模板族实际用哪个键，登记在库组件表 `skills/mastergo-to-wpf/references/libraries/laser/components.json` 的 `match` 字段里，**一个模板族只登记一个键、解析时也只用一个**——键的种类/属性名一律以库组件表各族的 `match` 为准，本规范不另立清单；本规范里出现的具体键取值/属性名（如 `componentTemplates.match.property` = `属性 1`）只为例示、须与库组件表同步。映射文档里每个族的“匹配规则”必须写明它用的是哪一种，并与映射表登记一致；不要写成“多个键任选其一”或“先按属性、取不到再按名字”这类多候选兜底。另一种键 `componentName: true`（按被引用组件的名字命中）只用于 Layout 层的底部栏，**不是组件模板族可用的键**。
+**一个族一个键**：模板族实际用哪个键，登记在库组件表 `skills/mastergo-to-wpf/references/libraries/<库>/components.json` 的 `match` 字段里（结构族 `tableTemplates` 与 `layoutRules` 在 `skills/mastergo-to-wpf/references/rules/structure.json`），**一个模板族只登记一个键、解析时也只用一个**——键的种类/属性名一律以库组件表各族的 `match` 为准，本规范不另立清单；本规范里出现的具体键取值/属性名（如 `componentTemplates.match.property` = `属性 1`）只为例示、须与库组件表同步。映射文档里每个族的“匹配规则”必须写明它用的是哪一种，并与映射表登记一致；不要写成“多个键任选其一”或“先按属性、取不到再按名字”这类多候选兜底。另一种键 `componentName: true`（按被引用组件的名字命中）只用于 Layout 层的底部栏，**不是组件模板族可用的键**。
 
 **底部栏不属于本规范范围**：底部栏（`layoutRules.bottomBar`）是 Layout 层规则，按页面壳层 Layout 规范 `skills/mastergo-to-wpf/references/adapters/mtslg-iocontrol/feishu-layout-mapping.md` 里登记的 `layoutRules.bottomBar.match` 匹配（当前为 `componentName: true`——底部栏实例的属性里没有变体信息，变体值就是被引用组件的名字）。本规范只约束组件库映射文档，不得把底部栏按公开属性“属性 1”登记进组件库映射文档。
 
@@ -128,12 +128,12 @@ description: 强制规范 MasterGo → MTSLG IOContorl 映射文档的写法，�
 
 新增模板族时不必先判断它属于哪类写法：直接跑下面的覆盖审计，报告里的阻断字段 `unregisteredFamilies`、`unregisteredVariants`、`undocumented`、`duplicateMatchKeys` 会指出该族还差哪一项（映射表条目、映射文档条目，或文档里没用结构化写法写明），按报告补齐后再重跑，直到这四项全部为空；`unresolvedSections` 是同一问题的定位视图（孤儿章节），`labels` / `unconfirmed` 只是提示，都不单独阻断。这四项全空**不代表**新增族已完工——生成器侧按第 1 项另跑族分支门禁。
 
-**映射变更有一条命令把这类改动做齐**：`node skills/mastergo-to-wpf/scripts/tools/mapping-change.js add-variant --family <族键> --name <新名字> (--like <现有变体> | --template <小节片段文件>)`，删除用同一脚本的 `remove-variant`；`check` 只跑门禁，`audit` 拉最近一次 CI 语义审计结果。族键取 `layoutRules.bottomBar` 或库组件表里任一带 `variants` 的顶层族键，工具按族键自动分派两种形态：
+**映射变更有一条命令把这类改动做齐**：`node skills/mastergo-to-wpf/scripts/tools/mapping-change.js add-variant --family <族键> --name <新名字> (--like <现有变体> | --template <小节片段文件>)`，删除用同一脚本的 `remove-variant`；`check` 只跑门禁，`audit` 拉最近一次 CI 语义审计结果。族键取 `layoutRules.bottomBar`，或映射表里任一带 `variants` 的顶层族键（含结构族 `tableTemplates`）；写回位置按族所在文件：`layoutRules` / `tableTemplates` 写 `references/rules/structure.json`，组件族写所选库的 `references/libraries/<库>/components.json`。工具按族键自动分派两种形态：
 
 - `layoutRules.bottomBar`：改总数行 + 枚举 + 插入「### 变体：」小节。`--template` 片段的第一行必须是 `### 变体：<新名字>`；`--like` 克隆时小节里若还有别处提到参照变体（说明不只是换名字），要么加 `--allow-residual-mentions` 确认，要么改用 `--template`。
 - 组件库族：不接受 `--template`，落点由参照变体在 `feishu-component-library-mapping.md` 里的位置决定 —— 标题取值整节克隆（标题里并列多个取值就停）、`MasterGo 变体：` 清单行插名字并同步本节「N者」数词、对照表首格停（取值要人定）；落点不是恰好一处也停，工具不猜。
 
-它只改这三个文件：库组件表 `references/libraries/laser/components.json`、该形态对应的人读文档（`feishu-layout-mapping.md` 或 `feishu-component-library-mapping.md`）、`.claude-plugin/plugin.json`（版本号）；改完自动跑覆盖审计、`node --test` 与全部 `.tests.ps1`，任何一项失败就把这 3 个文件写回原文。它对真值源的读取只走第 1 项的 `scripts/lib/load-template-map.js`（校验与写回后的复验都用那份合并结果；不自行解析真值源，也不直接读路线映射表）；写回是在库组件表**原文里按缩进锚点插入或删除一条条目**，并维护条目之间的逗号分隔；锚点找不到就停（说明这个键不在那份文件里）；写回后立刻用加载器复验「新增的确实出现 / 删除的确实消失」，路线映射表若覆盖了这一段就不会生效，此时回滚。
+它只改三个文件：族所在的真值源（组件族 → `references/libraries/<库>/components.json`；`layoutRules` / `tableTemplates` → `references/rules/structure.json`）、该形态对应的人读文档（`feishu-layout-mapping.md` 或 `feishu-component-library-mapping.md`）、`.claude-plugin/plugin.json`（版本号）；改完自动跑覆盖审计、`node --test` 与全部 `.tests.ps1`，任何一项失败就把这 3 个文件写回原文。它对真值源的读取只走第 1 项的 `scripts/lib/load-template-map.js`（校验与写回后的复验都用那份合并结果；不自行解析真值源，也不直接读路线映射表）；写回是在库组件表**原文里按缩进锚点插入或删除一条条目**，并维护条目之间的逗号分隔；锚点找不到就停（说明这个键不在那份文件里）；写回后立刻用加载器复验「新增的确实出现 / 删除的确实消失」，路线映射表若覆盖了这一段就不会生效，此时回滚。
 
 改完后按顺序自检，任何一步非零退出都必须修完再提交：
 

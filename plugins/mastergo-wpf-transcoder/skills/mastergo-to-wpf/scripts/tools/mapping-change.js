@@ -15,7 +15,7 @@
 //
 // 支持范围：两类族，按族键自动分派。
 //   layoutRules.bottomBar —— 「一个变体一节」（feishu-layout-mapping.md 的 ### 变体：<名>）
-//   组件库族（component-types.json 里带 variants 的顶层族）—— 小节粒度不固定：既有一节覆盖多个取值，
+//   组件库族 / 结构族（库组件表或结构规则表里带 variants 的顶层族）—— 小节粒度不固定：既有一节覆盖多个取值，
 //   也有一节只讲一个变体（只有后者能整节克隆）
 //
 // 组件库族的落点由参照变体在 feishu-component-library-mapping.md 里的位置决定：
@@ -882,7 +882,7 @@ function main() {
   else {
     console.error("用法：mapping-change.js <add-variant|remove-variant|check|audit> [选项]");
     console.error("  add-variant 需要 --family <族键> --name <名字> (--like <现有变体> | --template <文件>)");
-    console.error("  族键取值：layoutRules.bottomBar，或 component-types.json 里带 variants 的顶层族键");
+    console.error("  族键取值：layoutRules.bottomBar，或映射表里带 variants 的顶层族键（写回位置按族所在文件）");
     process.exit(2);
   }
 }

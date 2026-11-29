@@ -896,13 +896,13 @@ console.log("PASS 页面节点 ID 口径（派生 + 唯一 + 稳定）一致性�
 {
   const rulesText = fs.readFileSync(PAGE_BUILD_RULES, "utf8");
   const forbidden = [
-    ["single-path", "iconPolicy 的取值", "mtslg-iocontrol-map.json 各变体的 iconPolicy"],
-    ["pair-per-button", "iconPolicy 的取值", "mtslg-iocontrol-map.json 各变体的 iconPolicy"],
-    ["常驻(button", "residentGroupPattern 的模式值", "mtslg-iocontrol-map.json 的 layoutRules.bottomBar.residentGroupPattern"],
-    ["常驻(按钮", "residentGroupPattern 的模式值", "mtslg-iocontrol-map.json 的 layoutRules.bottomBar.residentGroupPattern"],
-    ["DI 显示-", "底部栏变体名", "mtslg-iocontrol-map.json 的 layoutRules.bottomBar.variants"],
-    ["DO 显示-", "底部栏变体名", "mtslg-iocontrol-map.json 的 layoutRules.bottomBar.variants"],
-    ["非首页-", "底部栏变体名", "mtslg-iocontrol-map.json 的 layoutRules.bottomBar.variants"],
+    ["single-path", "iconPolicy 的取值", "库组件表各变体的 iconPolicy"],
+    ["pair-per-button", "iconPolicy 的取值", "库组件表各变体的 iconPolicy"],
+    ["常驻(button", "residentGroupPattern 的模式值", "references/rules/structure.json 的 layoutRules.bottomBar.residentGroupPattern"],
+    ["常驻(按钮", "residentGroupPattern 的模式值", "references/rules/structure.json 的 layoutRules.bottomBar.residentGroupPattern"],
+    ["DI 显示-", "底部栏变体名", "references/rules/structure.json 的 layoutRules.bottomBar.variants"],
+    ["DO 显示-", "底部栏变体名", "references/rules/structure.json 的 layoutRules.bottomBar.variants"],
+    ["非首页-", "底部栏变体名", "references/rules/structure.json 的 layoutRules.bottomBar.variants"],
     ['"顶部栏", "底部"', "宿主壳标记词清单", "scripts/lib/mastergo-rules.js 的 HOST_SHELL_NAME_MARKERS"],
   ];
   for (const [needle, what, source] of forbidden) {
@@ -913,8 +913,8 @@ console.log("PASS 页面节点 ID 口径（派生 + 唯一 + 稳定）一致性�
   // 反向：判定表必须把两族的判据都指向 map，而不是只描述一族。
   assert.ok(rulesText.includes("layoutRules.bottomBar"),
     "page-build-rules.md 的图标判定表必须点名布局族 layoutRules.bottomBar");
-  assert.ok(/判定时照\s*`mtslg-iocontrol-map\.json`/.test(rulesText),
-    "page-build-rules.md 必须写明各族匹配键以 mtslg-iocontrol-map.json 的 match 为准");
+  assert.ok(/判定时照\s*`references\/rules\/structure\.json`/.test(rulesText),
+    "page-build-rules.md 必须写明各族匹配键以结构规则表的 match 为准");
   assert.ok(rulesText.includes("iconEntryOf"),
     "page-build-rules.md 必须写明 MenuItem 的 Icon 来自台账（layout 脚本的 iconEntryOf）");
   // 分族边界必须按**位置**界定：`layoutRules.bottomBar` 也有 `match` 块，
