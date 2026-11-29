@@ -1,11 +1,7 @@
 {
   "_meta": {
     "source": "references/libraries/laser/components.json",
-    "note": [
-      "共享层（目标无关）：设计稿的组件集/变体 → ControlType 与槽位，以及 Layout.xml 的推导规则。",
-      "作业B 的写法表通过 extends 合并本文件；作业A 的 adapter.json.typeMap 直接引用本文件。两条路线共用类型判定，写入规则留在各自路线。",
-      "目标专属的写入规则（属性、坐标口径、Tag、列定义几何等）留在各自适配器的映射表里；本文件中适配器专属策略必须以适配器名作为字段前缀，不能作为跨路线通用规则。"
-    ]
+    "note": "激光-团队组件库的组件表：各族登记 match / variants / emit.kind。结构族（tableTemplates）与布局规则（layoutRules）在 references/rules/structure.json，由加载器先合并、本文件不重复；两条路线的 adapter.json.typeMap 都指向 references/libraries/<库>/type-map.json，再由它的 extends 合并本文件（不是直接引用本文件）。"
   },
   "componentTemplates": {
     "match": {

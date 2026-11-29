@@ -62,10 +62,28 @@ Set-StrictMode -Version Latest
 
 # 布局：本文件在 <skill>/scripts/entry/ 下，脚本根是它的父目录，skill 根再上一层；工作目录即目标项目。
 if (-not $SkillRoot) { $SkillRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
-# 组件库：先确认库表存在（fail-closed），再把库名交给加载器（MASTERGO_LIBRARY 是唯一入口）。
+# 组件库：确认库表存在且已登记组件族（fail-closed），再把库名交给加载器（MASTERGO_LIBRARY 是唯一入口）。
 $LibraryDir = Join-Path (Join-Path $SkillRoot 'references/libraries') $Library
-if (-not (Test-Path -LiteralPath (Join-Path $LibraryDir 'components.json'))) {
-    throw "未知的组件库: $Library（缺 $LibraryDir/components.json）"
+$LibraryComponentsPath = Join-Path $LibraryDir 'components.json'
+if (-not (Test-Path -LiteralPath $LibraryComponentsPath)) {
+    throw "未知的组件库: $Library（缺 $LibraryComponentsPath）"
+}
+$LibraryComponents = Get-Content -LiteralPath $LibraryComponentsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$LibraryVariantCount = 0
+if ($LibraryComponents.PSObject.Properties['componentTemplates']) {
+    $LibraryCandidates = $LibraryComponents.componentTemplates
+    if ($LibraryCandidates -and $LibraryCandidates.PSObject.Properties['variants']) {
+        $LibraryVariantCount = @($LibraryCandidates.variants.PSObject.Properties).Count
+    }
+}
+if ($LibraryVariantCount -eq 0) {
+    $LibraryDisplay = $Library
+    $LibraryMetaPath = Join-Path $LibraryDir 'library.json'
+    if (Test-Path -LiteralPath $LibraryMetaPath) {
+        $LibraryMeta = Get-Content -LiteralPath $LibraryMetaPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($LibraryMeta.name) { $LibraryDisplay = [string]$LibraryMeta.name }
+    }
+    throw "组件库「$LibraryDisplay」($Library) 还没有登记组件族（缺 componentTemplates.variants），不能用于转换；请先在 libraries/$Library/components.json 登记族，或换一个库（-Library）。"
 }
 $env:MASTERGO_LIBRARY = $Library
 if (-not $ProjectRoot) { $ProjectRoot = (Get-Location).Path }

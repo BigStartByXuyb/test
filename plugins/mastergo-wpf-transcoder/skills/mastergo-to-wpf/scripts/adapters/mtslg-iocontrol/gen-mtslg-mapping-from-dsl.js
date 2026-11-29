@@ -978,7 +978,8 @@ for (const { item: inst, match } of matched) {
   const variant = match.variant;
   const spec = match.spec;
   const familySpec = templateMap[match.family];
-  const emitKind = familySpec && familySpec.emit ? familySpec.emit.kind : null;
+  const emitConf = familySpec && familySpec.emit ? familySpec.emit : {};
+  const emitKind = emitConf.kind || null;
   if (!EMIT_KINDS.includes(emitKind)) {
     throw new Error("模板族缺少合法的 emit.kind: family=" + match.family +
       " ref=" + inst.ref + "；请在该族登记 emit.kind（可选：" + EMIT_KINDS.join("/") + "）");
@@ -1003,7 +1004,7 @@ for (const { item: inst, match } of matched) {
       variant,
       instanceRef: inst.ref,
       properties: {},
-      requiredSlots: [slot("table", inst.ref)]
+      requiredSlots: [slot(emitConf.slot || "table", inst.ref)]
     });
     continue;
   }
@@ -1042,19 +1043,28 @@ for (const { item: inst, match } of matched) {
     continue;
   }
   if (emitKind === "controlButton") {
-    const valueText = firstText(inst.ref, s => !/^F\d+$/.test(s.text));
+    // 取值规则全部来自该族的 emit（valueText / extraText / icon / slot），生成器不再写死。
+    const valueRule = emitConf.valueText || null;
+    const valueText = valueRule
+      ? firstText(inst.ref, s => !(valueRule.exclude ? new RegExp(valueRule.exclude).test(s.text) : false))
+      : null;
     const attrs = {};
     if (spec.style) attrs.Style = spec.style;
     if (valueText) attrs.Value = valueText.text;
     // 运行时图标：Icon 名由映射表登记（目标项目已有的资源键），台账里没有条目；
     // 其余情况仍从台账取图标名。两者都要求 IconWidth/IconHeight 来自设计稿 bbox。
-    const runtimeIcon = spec.iconPolicy === "runtime" ? spec.runtimeIcon : null;
-    const icon = runtimeIcon || (spec.iconPolicy !== "none" ? iconFor(inst.ref) : null);
+    const iconEnabled = emitConf.icon === true;
+    const runtimeIcon = iconEnabled && spec.iconPolicy === "runtime" ? spec.runtimeIcon : null;
+    const icon = iconEnabled ? (runtimeIcon || (spec.iconPolicy !== "none" ? iconFor(inst.ref) : null)) : null;
     if (icon) attrs.Icon = icon;
     const iconSize = runtimeIcon ? runtimeIconSizeFor(inst.ref) : (icon ? iconSizeFor(inst.ref) : null);
-    const fText = firstText(inst.ref, s => /^F\d+$/.test(s.text));
-    if (fText && inst.properties["显示F"] !== false) attrs.TopLeftContent = fText.text;
-    const sourceSlotRefs = [valueText?.ref, fText?.ref].filter(Boolean);
+    // 额外文本（如 F 键提示）：属性名、匹配式与开关属性都来自 emit.extraText。
+    const extraRule = emitConf.extraText || null;
+    const extraText = extraRule ? firstText(inst.ref, s => new RegExp(extraRule.match).test(s.text)) : null;
+    if (extraText && (extraRule.property ? inst.properties[extraRule.property] !== false : true)) {
+      attrs[extraRule.attr] = extraText.text;
+    }
+    const sourceSlotRefs = [valueText?.ref, extraText?.ref].filter(Boolean);
     // 值槽位登记 langRefPolicy=none 时（当前是选择框的「默认选中的名称」）：该值运行时由 IOName 数据决定，
     // 不是要翻译的固定文案 → 标记为不参与多语言，后续不产键、不挂 LangName。
     const langRefPolicy = valueSlotLangRefPolicy(spec);
@@ -1064,11 +1074,11 @@ for (const { item: inst, match } of matched) {
       ...(iconSize ? { iconSize } : {}),
       ...(langRefPolicy ? { langRefPolicy } : {}),
       sourceSlotRefs,
-      sourceSlotTexts: Object.fromEntries([valueText, fText].filter(Boolean).map(text => [text.ref, text.text]))
+      sourceSlotTexts: Object.fromEntries([valueText, extraText].filter(Boolean).map(text => [text.ref, text.text]))
     });
     if (valueText) addValueAudit(valueText.ref, inst.ref);
-    if (fText && attrs.TopLeftContent) addValueAudit(fText.ref, inst.ref);
-    addInstance({ family: match.family, componentSet: match.componentSet }, inst.ref, [slot(spec.slots[0]?.slot || "button", inst.ref)]);
+    if (extraText && attrs[extraRule.attr]) addValueAudit(extraText.ref, inst.ref);
+    addInstance({ family: match.family, componentSet: match.componentSet }, inst.ref, [slot(spec.slots[0]?.slot || emitConf.slot || "button", inst.ref)]);
     continue;
   }
   if (emitKind === "controlInput") {
@@ -1081,7 +1091,7 @@ for (const { item: inst, match } of matched) {
           langRefPolicy ? { langRefPolicy } : {}
         ));
     if (valueText) addValueAudit(valueText.ref, inst.ref);
-    addInstance(match, inst.ref, [slot("input", inst.ref, valueText?.ref)]);
+    addInstance(match, inst.ref, [slot(emitConf.slot || "input", inst.ref, valueText?.ref)]);
     continue;
   }
   if (emitKind === "controlChoice") {
@@ -1091,7 +1101,7 @@ for (const { item: inst, match } of matched) {
     // state/value attributes empty until a real binding is confirmed.
     const attrs = {};
         addNode(inst.ref, spec.controlType, attrs, { variant });
-        addInstance(match, inst.ref, [slot("choice", inst.ref)]);
+        addInstance(match, inst.ref, [slot(emitConf.slot || "choice", inst.ref)]);
     continue;
   }
   if (emitKind === "container") {
@@ -1129,7 +1139,7 @@ for (const { item: inst, match } of matched) {
     if (headerText) addValueAudit(headerText.ref, inst.ref);
     // 槽位 sourceRef 必须是**已发射的输出节点**（= GroupBox 自己，实例 ref），
     // 标题文本作为 valueSourceRef 被消费（与 inputTemplates 的 slot 写法一致）。
-    addInstance(match, inst.ref, [slot("header", inst.ref, headerText ? headerText.ref : undefined)]);
+    addInstance(match, inst.ref, [slot(emitConf.slot || "header", inst.ref, headerText ? headerText.ref : undefined)]);
     continue;
   }
   // 兜底行为：buttonGroup（componentTemplates 等按钮组族）。

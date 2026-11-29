@@ -1,6 +1,6 @@
 {
   "_meta": {
     "source": "references/libraries/dicing/components.json",
-    "note": "刀轮-团队组件库的组件表：族按需登记；未登记的组件在页面转换时登记 pending，不会借用其它库的族。"
+    "note": "刀轮-团队组件库的组件表：还没有登记组件族。run-all.ps1 -Library dicing 会在启动时直接报错（缺 componentTemplates.variants），直到按族登记；不会借用其它库的族。"
   }
 }

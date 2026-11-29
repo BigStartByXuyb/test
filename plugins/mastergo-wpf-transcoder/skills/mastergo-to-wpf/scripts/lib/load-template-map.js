@@ -59,7 +59,9 @@ function loadTemplateMap(filePath) {
   const overlays = merged.familyOverlays || {};
   delete merged.familyOverlays;
   for (const [family, overlay] of Object.entries(overlays)) {
-    merged[family] = { ...(merged[family] || {}), ...overlay };
+    // 库没有登记这一族时跳过覆盖：否则会拼出「只有覆盖键、没有 variants」的半成品族。
+    if (!merged[family]) continue;
+    merged[family] = { ...merged[family], ...overlay };
   }
   return merged;
 }

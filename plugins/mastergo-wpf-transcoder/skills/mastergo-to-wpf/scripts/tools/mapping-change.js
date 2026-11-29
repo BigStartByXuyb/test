@@ -59,10 +59,18 @@ const PLUGIN_JSON = path.join(PLUGIN_ROOT, ".claude-plugin", "plugin.json");
 const BOTTOM_BAR_FAMILY = "layoutRules.bottomBar";
 // 族在哪个文件里：结构规则表里登记的族（layoutRules、tableTemplates 等）在 rules/structure.json，
 // 其余组件族在所选库的组件表里。
-function mapFileFor(familyKey) {
+function mapFileFor(familyKey, args) {
   const topKey = String(familyKey).split(".")[0];
   const rules = JSON.parse(fs.readFileSync(RULES_MAP, "utf8"));
-  return Object.prototype.hasOwnProperty.call(rules, topKey) ? RULES_MAP : SHARED_MAP;
+  if (Object.prototype.hasOwnProperty.call(rules, topKey)) return RULES_MAP;
+  const library = String((args && args.library) || process.env.MASTERGO_LIBRARY || "laser").trim();
+  const libPath = path.join(SKILL_ROOT, "references", "libraries", library, "components.json");
+  if (!fs.existsSync(libPath)) fail("组件库不存在: " + library + "（缺 " + libPath + "）");
+  const lib = JSON.parse(fs.readFileSync(libPath, "utf8"));
+  if (!Object.prototype.hasOwnProperty.call(lib, topKey)) {
+    fail("族 " + familyKey + " 不在组件库 " + library + " 里", "不回退到其它库；用 --library <库> 指定正确库，或先在库表登记该族");
+  }
+  return libPath;
 }
 const SECTION_PREFIX = "### 变体：";
 const COUNT_LINE_RE = /(`layoutRules\.bottomBar\.variants`\s*共\s*)(\d+)(\s*个)/;
@@ -655,7 +663,7 @@ function commandAdd(args) {
   if (shape === "bottomBar") editBottomBarDoc(doc, args, name);
   else editComponentDoc(doc, name, args.like);
 
-  const mapFile = mapFileFor(familyKey);
+  const mapFile = mapFileFor(familyKey, args);
   const mapText = fs.readFileSync(mapFile, "utf8");
   const pluginText = fs.readFileSync(PLUGIN_JSON, "utf8");
   const docPath = docFileOf(shape);
@@ -790,7 +798,7 @@ function commandRemove(args) {
   const doc = loadDoc(docFileOf(shape));
   const note = shape === "bottomBar" ? removeBottomBarDoc(doc, name) : removeComponentDoc(doc, name);
 
-  const mapFile = mapFileFor(familyKey);
+  const mapFile = mapFileFor(familyKey, args);
   const mapText = fs.readFileSync(mapFile, "utf8");
   const pluginText = fs.readFileSync(PLUGIN_JSON, "utf8");
   const docPath = docFileOf(shape);
@@ -874,6 +882,7 @@ function commandAudit() {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.library) process.env.MASTERGO_LIBRARY = String(args.library);
   const command = args._[0] || "";
   if (command === "add-variant") commandAdd(args);
   else if (command === "remove-variant") commandRemove(args);

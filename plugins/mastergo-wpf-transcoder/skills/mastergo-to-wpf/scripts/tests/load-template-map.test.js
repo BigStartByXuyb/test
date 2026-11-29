@@ -71,4 +71,14 @@ const plain = loadTemplateMap(SHARED);
 assert.ok(plain.componentTemplates, "无 extends 的映射表必须原样返回");
 assert.strictEqual(plain.extends, undefined);
 
+// 6) 空库：familyOverlays 不得拼出半成品族；结构规则仍然合并
+const previousLibrary = process.env.MASTERGO_LIBRARY;
+process.env.MASTERGO_LIBRARY = "dicing";
+const dicingMap = loadTemplateMap(ROUTE);
+if (previousLibrary === undefined) delete process.env.MASTERGO_LIBRARY;
+else process.env.MASTERGO_LIBRARY = previousLibrary;
+assert.ok(!dicingMap.cameraTemplates, "空库不得被 familyOverlays 拼出 cameraTemplates 半成品族");
+assert.ok(!dicingMap.infoGroupTemplates, "空库不得被 familyOverlays 拼出 infoGroupTemplates 半成品族");
+assert.ok(dicingMap.tableTemplates && dicingMap.layoutRules, "结构规则仍要合并进空库");
+
 console.log("PASS 映射表拆分（结构规则 + 库组件表 + 路线写入规则 + 加载器）回归测试");

@@ -56,5 +56,15 @@ for (const kind of kinds) {
     "EMIT_KINDS 登记了 " + kind + "，但生成器源码里找不到它的分派条件（`emitKind === \"" + kind + "\"`）");
 }
 
+// 5) emit 子字段必须有消费者：controlButton 的取值规则从 emit 读，生成器不得再硬编码。
+for (const needle of ["emitConf.valueText", "emitConf.extraText", "emitConf.icon", "emitConf.slot"]) {
+  assert.ok(generatorSource.includes(needle),
+    "生成器的 controlButton 分支必须从 emit 读取 " + needle + "（表里的参数必须真的生效）");
+}
+assert.ok(!generatorSource.includes("^F\\d+$"),
+  "生成器不得硬编码 F 键匹配式（应读 emit.extraText.match）");
+assert.ok(!generatorSource.includes('inst.properties["显示F"]'),
+  "生成器不得硬编码显示F（应读 emit.extraText.property）");
+
 console.log("PASS 族 ↔ 发射方式门禁（映射表 " + families.length + " 族 ↔ " + kinds.length +
   " 种发射方式，全部登记且分支齐备）");
