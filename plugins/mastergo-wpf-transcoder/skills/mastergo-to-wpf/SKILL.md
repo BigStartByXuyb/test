@@ -12,7 +12,7 @@ description: 将明确要求的 MasterGo 设计稿转换为 MTSLG IOContorl XML�
 
 路线只决定**同一份类型判定结果怎么写**、以及 `mapping` / `layout` / `bundle` / `gates` / `verify` 用哪个脚本；用哪些脚本、读哪张表、产物落在哪，由 `references/adapters/<路线>/adapter.json` 描述符给出，`run-all.ps1 -Mode <路线>` 按它派发。**一次运行只走一条路线**：续跑不能换路线（换路线要从 `fetch` 新开运行），也不得生成混合产物。
 
-**组件库**：`run-all.ps1 -Library <库>`（默认 `laser`；库目录见 `references/libraries/`）。一次运行只加载一个库，同名族不会互串；换库只换组件表，不改路线代码，产物格式与门禁口径不变。
+**组件库**：`run-all.ps1 -Library <库>`（默认 `laser`；库目录见 `references/libraries/`）。一次运行只加载一个库，同名族不会互串；换库不改路线代码；若库带 `rules-overlay.json`，结构规则与产物会随之变化，必须重跑门禁。
 
 本文件只写**模型必须做的判断**和**每条规则的唯一入口**。脚本已 fail-closed 强制的规则不在这里复述（复述只会与脚本漂移），完整口径一律在 reference 与脚本里。
 

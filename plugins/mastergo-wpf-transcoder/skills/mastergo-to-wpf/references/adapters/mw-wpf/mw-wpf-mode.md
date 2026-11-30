@@ -74,6 +74,8 @@
 - **图形**：`Icon="{StaticResource <图形名>}"`，图形名取自本页 Icon 台账。
 - **协议**（`Click="{s:Action …}"`、`PageName="Jump:…"`、`IOEnable`、`IOVisible`、`IOName`）：只在有来源时发射，A 侧不写空串占位（与作业B 的"恒写空串"口径不同，因为 A 侧没有宿主恒写字段）。
 
+- **表格**：结构表格只发射 `s:IODataGrid` 外壳，**不发射列定义**——列由运行时按 `ItemsSource` 生成（控制定义 `observedAttrs` 含 `AutoGenerateColumns`）；表内文本按数据 `omit`，不进页面 TextBlock。列定义属于作业B 的页面 XML 口径（`tableTemplates.columnTemplate`），A 不登记。
+
 ## 4. ViewModel 契约
 
 ViewModel 与作业B 共用同一套生成器（`scripts/host/gen-mw-wpf-page.js`）。固定成员、按钮方法名推导与宿主壳生成规则以 `page-shell-generator.md` 为完整契约；修改这些规则时按 `SKILL.md` 的读取条件打开该文档。A 侧页面**不加载** IOContorl 页面 XML（控件在 `View.xaml` 里），因此 `.csproj` 不注册 `<Content>` 的页面 XML 项；其余注册项（View / code-behind / ViewModel / 本页 Icon / 本页语言字典）与作业B 相同。

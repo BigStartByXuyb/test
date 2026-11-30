@@ -731,6 +731,5 @@
       }
     }
   },
-  "library": "laser",
   "structureRules": "../../rules/structure.json"
 }

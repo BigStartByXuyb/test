@@ -940,6 +940,19 @@ assert.deepStrictEqual(multiTableAgain.nodes.map(node => node.xmlId), multiTable
   '同一份 DSL 两次推导必须得到同一套页面节点 ID');
 assert.strictEqual(multiTable.tableAudits.length, 2, '两张表各自登记一条表审计');
 
+// A 路线（type-map：没有 columnTemplate）：只发 DataGrid 外壳，不发射列定义子节点；
+// 列由运行时按 ItemsSource 生成（A 写法表 observedAttrs 含 AutoGenerateColumns），表内文本按数据 omit。
+const typeMapPath = path.join(__dirname, '..', '..', 'references', 'libraries', 'laser', 'type-map.json');
+const aTableMapping = runMappingCase('table-structural-a', tableFixture('校准参数（3.1.3）表格'), [], [], typeMapPath);
+const aDataGrid = aTableMapping.nodes.find(node => node.controlType === 'DataGrid');
+assert.ok(aDataGrid, 'A 路线命中表格也必须发射 DataGrid 根节点');
+assert.ok(!aTableMapping.nodes.some(node => node.nodeKind === 'table-column'),
+  'A 路线不发射列定义子节点（列由运行时按 ItemsSource 生成）');
+const aTableTexts = aTableMapping.textAudit.filter(item => item.sourceRef.startsWith('tbl:root/table/'));
+assert.ok(aTableTexts.length > 0, 'A 路线的表内文本必须进入 textAudit');
+assert.ok(aTableTexts.every(item => item.decision === 'omit' && item.role === 'table-data'),
+  'A 路线表内文本必须按数据 omit，不得发射成 TextBlock');
+
 console.log('PASS MTSLG DSL-to-mapping table (tableTemplates structural) regression test');
 
 // ---- 选择框（selectBoxTemplates）：Value 是「默认选中的名称」（运行时由 IOName 数据决定），

@@ -767,7 +767,7 @@ foreach ($step in $Steps) {
                     $ledgerForDraft = $CandidateJson
                 }
                 if ($Mode -eq 'mw-wpf') {
-                    # 作业A：类型判定只读库组件表（设计稿组件集/变体 → ControlType + 槽位），
+                    # 作业A：类型判定读所选库的 type-map.json（合并结构规则与库组件表，设计稿组件集/变体 → ControlType + 槽位），
                     # 不掺 IOContorl 的写入规则；属性怎么写由 `bundle` 那一步按 mw-wpf-map.json 决定。
                     Invoke-StepCommand -Label 'component types' -LogFile $log -File 'node' -Arguments @(
                         (Get-AdapterScript 'mapping'), '--dsl', $MappingDslJson,
@@ -792,7 +792,7 @@ foreach ($step in $Steps) {
                 Invoke-StepCommand -Label 'discover' -LogFile $log -File 'node' -Arguments @(
                     (Join-Path $ScriptsFolder 'adapters/mtslg-iocontrol/discover-mtslg-page-icon-map.js'), '--svg', $SvgJson,
                     '--mapping', $mappingForDiscover, '--confirmed', $confirmed,
-                    # 登记判据（iconPolicy / layoutRules.bottomBar）登记在库组件表里：作业A 的写法表没有这些键。
+                    # 登记判据：iconPolicy 在所选库的 components.json，layoutRules.bottomBar 在结构规则表（作业A 的写法表没有这些键）。
                     '--template-map', $(if ($Mode -eq 'mw-wpf') { $TypeMap } else { $TemplateMap }),
                     '--dsl', $SnapshotJson, '--out', $CandidateJson) | Out-Null
                 # 登记结论由 discover 机械判定：这里把结论摘要带进步骤 note，模型不必再去翻文档判定表。

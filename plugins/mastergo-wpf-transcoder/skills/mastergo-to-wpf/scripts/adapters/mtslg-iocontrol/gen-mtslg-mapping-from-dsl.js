@@ -985,19 +985,34 @@ for (const { item: inst, match } of matched) {
       " ref=" + inst.ref + "；请在该族登记 emit.kind（可选：" + EMIT_KINDS.join("/") + "）");
   }
   if (emitKind === "table") {
-    // 表格（结构签名命中的 GROUP）→ DataGrid + 表头派生的列定义；行按数据登记，不发射控件。
+    // 表格（结构签名命中的 GROUP）→ DataGrid；列定义由路线写入表决定：
+    //   作业B 登记 tableTemplates.columnTemplate → 发射列定义子节点（表头派生的列）；
+    //   作业A（WPF）不登记列模板 → 只发 DataGrid 外壳，列由运行时按 ItemsSource 生成
+    //   （A 写法表 observedAttrs 含 AutoGenerateColumns），表内文本一律按数据 omit。
     const columnTemplate = tableTemplate && tableTemplate.columnTemplate;
-    if (!columnTemplate || !match.signature) {
-      // 表格族只登记结构签名一条命中路径（映射表里没有 match.property / componentSet），
-      // 因此走到这里只可能是结构签名或列模板缺失，报错必须点名真因，不能让人去查已经存在的登记项。
-      throw new Error("表格族命中缺少" +
-        (!match.signature ? "结构签名（match.signature）" : "") +
-        (!match.signature && !columnTemplate ? " 与 " : "") +
-        (!columnTemplate ? "列定义模板（tableTemplates.columnTemplate）" : "") +
-        ": " + inst.ref +
+    if (!match.signature) {
+      throw new Error("表格族命中缺少结构签名（match.signature）: " + inst.ref +
         "；结构签名由 structuralTableMatches 产出（命中路径只有这一条，本族不登记 match.property / componentSet）");
     }
-    emitTable(inst, spec, match, columnTemplate);
+    if (columnTemplate) {
+      emitTable(inst, spec, match, columnTemplate);
+    } else {
+      addNode(inst.ref, spec.controlType, {}, { variant });
+      for (const ref of descendants(inst.ref)) {
+        const s = source(ref);
+        if (s.type !== "TEXT" || consumedTexts.has(ref)) continue;
+        consumedTexts.add(ref);
+        textAudit.push({
+          sourceRef: ref,
+          sourceText: s.text,
+          visibility: visible(ref),
+          role: "table-data",
+          decision: "omit",
+          omitReason: "table-data",
+          outputRefs: []
+        });
+      }
+    }
     // 变体值来自结构签名（顶点是 GROUP，没有公开属性），resolver 按 instance.variant 解析。
     componentInstances.push({
       template: "tableTemplates",

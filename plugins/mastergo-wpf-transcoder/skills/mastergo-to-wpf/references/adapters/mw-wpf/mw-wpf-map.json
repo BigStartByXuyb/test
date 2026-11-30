@@ -506,7 +506,7 @@
         "IOEnable=表达式|true",
         "IOVisible=表达式"
       ],
-      "tableRule": "列定义来自结构规则表 references/rules/structure.json 的 tableTemplates.columnControlTypePolicy；列控件类型仍由类型判定决定，本表只登记列单元格控件怎么写（TextBlock → Text={DynamicResource}）",
+      "tableRule": "作业A 不发射列定义：结构表格只发 DataGrid 外壳，列由运行时按 ItemsSource 生成（observedAttrs 含 AutoGenerateColumns），表内文本按数据 omit；结构与命中口径见 references/rules/structure.json 的 tableTemplates。",
       "evidence": [],
       "status": "manual-only"
     },

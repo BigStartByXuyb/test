@@ -995,16 +995,9 @@
     },
     "emit": {
       "kind": "controlButton",
-      "valueText": {
-        "exclude": "^F\\d+$"
-      },
-      "extraText": {
-        "attr": "TopLeftContent",
-        "match": "^F\\d+$",
-        "property": "显示F"
-      },
-      "icon": true,
-      "slot": "button"
+      "valueText": {},
+      "icon": false,
+      "slot": "select"
     }
   },
   "selectionTemplates": {
@@ -1020,8 +1013,7 @@
           {
             "slot": "choice",
             "controlType": "RadioButton",
-            "iconPolicy": "none",
-            "valueSource": "dsl.text"
+            "iconPolicy": "none"
           }
         ]
       },
@@ -1033,8 +1025,7 @@
           {
             "slot": "choice",
             "controlType": "RadioButton",
-            "iconPolicy": "none",
-            "valueSource": "dsl.text"
+            "iconPolicy": "none"
           }
         ]
       },
@@ -1046,8 +1037,7 @@
           {
             "slot": "choice",
             "controlType": "CheckBox",
-            "iconPolicy": "none",
-            "valueSource": "dsl.text"
+            "iconPolicy": "none"
           }
         ]
       },
@@ -1059,8 +1049,7 @@
           {
             "slot": "choice",
             "controlType": "CheckBox",
-            "iconPolicy": "none",
-            "valueSource": "dsl.text"
+            "iconPolicy": "none"
           }
         ]
       }

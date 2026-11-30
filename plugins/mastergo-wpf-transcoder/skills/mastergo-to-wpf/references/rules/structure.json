@@ -45,7 +45,7 @@
         "style": null,
         "iconPolicy": "none",
         "childPolicy": "columns-from-page-mapping",
-        "requiredAttrsNote": "本族不登记 requiredAttrs；必写字段集的唯一登记点是路线写入表 references/adapters/mtslg-iocontrol/mtslg-iocontrol-map.json 的 controlTypeRequiredAttrs.DataGrid（生成器与校验器只读那一处；结构规则表不重复登记，否则会制造第二登记点）。",
+        "requiredAttrsNote": "本族不登记 requiredAttrs；必写字段集的唯一登记点是作业B 的路线写入表 references/adapters/mtslg-iocontrol/mtslg-iocontrol-map.json 的 controlTypeRequiredAttrs.DataGrid（仅作业B；作业A 的类型判定入口不含此块）。",
         "slots": [
           {
             "slot": "table",

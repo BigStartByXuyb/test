@@ -10,8 +10,8 @@
 //   references/adapters/<路线>/<路线>-map.json            路线写入规则：extends 指向所选库，structureRules 指向规则表
 //
 // 合并语义：结构规则在前，库级覆盖其次（深合并），库组件表再次，路线表最后（后两者按顶层键覆盖）；
-// `familyOverlays` 把路线专属的族内子键贴回对应族（库没有该族时跳过）；`extends` / `library` /
-// `structureRules` / `familyOverlays` 本身不出现在结果里。
+// `familyOverlays` 把路线专属的族内子键贴回对应族（库没有该族时跳过）；`extends` / `structureRules` /
+// `familyOverlays` 本身不出现在结果里。
 //
 // `loadTemplateMapParts` 返回各来源原文与路径，供需要「某族来自哪个文件」的工具复用，
 // 保证定位与合并走同一份解析。
@@ -76,7 +76,6 @@ function loadTemplateMap(filePath) {
   if (parts.overlay) mergeDeepInto(merged, parts.overlay);
   Object.assign(merged, parts.library, parts.route);
   delete merged.extends;
-  delete merged.library;
   delete merged.structureRules;
 
   const overlays = merged.familyOverlays || {};
