@@ -950,7 +950,7 @@ assert.ok(!aTableMapping.nodes.some(node => node.nodeKind === 'table-column'),
   'A 路线不发射列定义子节点（列由运行时按 ItemsSource 生成）');
 const aTableTexts = aTableMapping.textAudit.filter(item => item.sourceRef.startsWith('tbl:root/table/'));
 assert.ok(aTableTexts.length > 0, 'A 路线的表内文本必须进入 textAudit');
-assert.ok(aTableTexts.every(item => item.decision === 'omit' && item.role === 'table-data'),
+assert.ok(aTableTexts.every(item => item.decision === 'omit' && item.role === 'table-data-cell'),
   'A 路线表内文本必须按数据 omit，不得发射成 TextBlock');
 
 console.log('PASS MTSLG DSL-to-mapping table (tableTemplates structural) regression test');

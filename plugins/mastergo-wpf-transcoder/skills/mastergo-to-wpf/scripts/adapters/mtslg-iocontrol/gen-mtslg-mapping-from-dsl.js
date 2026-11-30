@@ -998,6 +998,9 @@ for (const { item: inst, match } of matched) {
       emitTable(inst, spec, match, columnTemplate);
     } else {
       addNode(inst.ref, spec.controlType, {}, { variant });
+      // 表内文本的角色复用结构规则登记的那一个（与作业B 的行数据同一口径）。
+      const tableInner = (templateMap.tableTemplates && templateMap.tableTemplates.innerTextPolicy) || {};
+      const tableDataRole = tableInner.role || "table-data-cell";
       for (const ref of descendants(inst.ref)) {
         const s = source(ref);
         if (s.type !== "TEXT" || consumedTexts.has(ref)) continue;
@@ -1006,9 +1009,9 @@ for (const { item: inst, match } of matched) {
           sourceRef: ref,
           sourceText: s.text,
           visibility: visible(ref),
-          role: "table-data",
+          role: tableDataRole,
           decision: "omit",
-          omitReason: "table-data",
+          omitReason: tableDataRole,
           outputRefs: []
         });
       }
