@@ -109,7 +109,7 @@ flowchart LR
 |---|---|---|
 | 结构规则（与库无关） | `skills/mastergo-to-wpf/references/rules/structure.json` | **机器可读事实源**：表格结构签名、`item` 行、GROUP 展平、底部栏 `layoutRules`；某个库要不同参数时只在该库的 `rules-overlay.json` 里写差异 |
 | 库组件表（按库隔离） | `skills/mastergo-to-wpf/references/libraries/<库>/components.json` | **机器可读事实源**：该库的各模板族（`match`、`variants`、`emit.kind`）；`libraries/<库>/type-map.json` 是类型判定入口（合并结构规则与库表） |
-| 库清单 | `skills/mastergo-to-wpf/references/libraries/<库>/library.json` | 库名与 MasterGo 文件 id；一次运行只加载所选库（`run-all.ps1 -Library <库>` / `MASTERGO_LIBRARY`），同名族不会互串 |
+| 库清单 | `skills/mastergo-to-wpf/references/libraries/<库>/library.json` | 库名与 MasterGo 文件 id；一次运行只加载所选库（`run-all.ps1 -Library <库>` / `MASTERGO_LIBRARY`），同名族不会互串；`-Library auto` 在 capture 之后按设计稿组件实例给各已登记库打分选库（0 命中/并列即失败，空库不参与） |
 | 路线写入规则 | `skills/mastergo-to-wpf/references/adapters/<路线>/<路线>-map.json` | **机器可读事实源**：该路线的控件写法。作业 B 写法表声明 `extends`（指向默认库）与 `structureRules`，经加载器合并；作业 A 的 `mw-wpf-map.json` 是独立的平面写法表，不声明 `extends`。 |
 | 组合映射表读取 | `skills/mastergo-to-wpf/scripts/lib/load-template-map.js` | 按「结构规则 → 库级覆盖 → 库组件表 → 路线写入规则」合并成一份（形状与拆分前一致）；`MASTERGO_LIBRARY` 决定用哪个库。作业 A 的 `adapter.json.typeMap` 是类型判定输入（`libraries/<库>/type-map.json`），`templateMap` 指向独立平面 `mw-wpf-map.json`；回归测试禁止该写入表声明 `extends` 或 `familyOverlays`。 |
 | 组件映射说明 | `skills/mastergo-to-wpf/references/adapters/mtslg-iocontrol/feishu-component-library-mapping.md` | 模板与槽位的人读口径（与在线阅读副本同步） |
