@@ -960,55 +960,73 @@ matched.length = 0;
 matched.push(...topLevelMatches);
 const matchedRefs = new Set(matched.map(x => x.item.ref));
 
-// 模板族 ↔ 发射分支的登记表（纯数据，不参与发射，也不改变任何页面产物）。
-// 登记口径：映射表里「带 variants 的模板族」必须与这张表**双向相等**——两侧都要能对上。
-//   新增族 = 先写下面那条 `match.family === "…"` 发射分支，再把族名登记到这里；
-//   componentTemplates 是**兜底分支**（本文件末尾的按钮组路径），没有显式 `match.family ===` 条件。
-// 为什么要有这张表：没有它时，"映射表加了族、生成器没有对应分支"不会有任何报错——匹配到的实例会
-// 静默落进兜底分支按按钮组发射，产出结构错的页面。门禁在 tests/template-family-coverage.test.js：
-// 它按**源码解析**读这张表（本文件是 CLI 线性脚本，顶层即入口，require 会立刻因缺 --dsl 抛错），
-// 再与映射表双向比对，并逐个在源码里确认非兜底族的发射分支真实存在。
-const SUPPORTED_TEMPLATE_FAMILIES = [
-  "componentTemplates",
-  "rightSidebarTemplates",
-  "rightSidebarComponentTemplates",
-  "inputTemplates",
-  "selectBoxTemplates",
-  "selectionTemplates",
-  "infoGroupTemplates",
-  "cameraTemplates",
-  "mainMenuTemplates",
-  "tableTemplates"
+// 发射方式（emit.kind）：生成器只认识这几种行为，不认识任何族名。
+// 族 → 发射方式登记在映射表（libraries/<库>/components.json 与 rules/structure.json 的 emit.kind）；
+// 新增族 = 在表里选一种已有 emit.kind；新增一种行为才改本文件。
+// 门禁在 tests/template-family-coverage.test.js：映射表里每个带 variants 的族必须声明合法 emit.kind。
+const EMIT_KINDS = [
+  "table",
+  "opaque",
+  "controlButton",
+  "controlInput",
+  "controlChoice",
+  "container",
+  "buttonGroup"
 ];
 
 for (const { item: inst, match } of matched) {
   const variant = match.variant;
   const spec = match.spec;
-  if (match.family === "tableTemplates") {
-    // 表格（结构签名命中的 GROUP）→ DataGrid + 表头派生的列定义；行按数据登记，不发射控件。
+  const familySpec = templateMap[match.family];
+  const emitConf = familySpec && familySpec.emit ? familySpec.emit : {};
+  const emitKind = emitConf.kind || null;
+  if (!EMIT_KINDS.includes(emitKind)) {
+    throw new Error("模板族缺少合法的 emit.kind: family=" + match.family +
+      " ref=" + inst.ref + "；请在该族登记 emit.kind（可选：" + EMIT_KINDS.join("/") + "）");
+  }
+  if (emitKind === "table") {
+    // 表格（结构签名命中的 GROUP）→ DataGrid；列定义由路线写入表决定：
+    //   作业B 登记 tableTemplates.columnTemplate → 发射列定义子节点（表头派生的列）；
+    //   作业A（WPF）不登记列模板 → 只发 DataGrid 外壳，列由运行时按 ItemsSource 生成
+    //   （A 写法表 observedAttrs 含 AutoGenerateColumns），表内文本一律按数据 omit。
     const columnTemplate = tableTemplate && tableTemplate.columnTemplate;
-    if (!columnTemplate || !match.signature) {
-      // 表格族只登记结构签名一条命中路径（映射表里没有 match.property / componentSet），
-      // 因此走到这里只可能是结构签名或列模板缺失，报错必须点名真因，不能让人去查已经存在的登记项。
-      throw new Error("表格族命中缺少" +
-        (!match.signature ? "结构签名（match.signature）" : "") +
-        (!match.signature && !columnTemplate ? " 与 " : "") +
-        (!columnTemplate ? "列定义模板（tableTemplates.columnTemplate）" : "") +
-        ": " + inst.ref +
+    if (!match.signature) {
+      throw new Error("表格族命中缺少结构签名（match.signature）: " + inst.ref +
         "；结构签名由 structuralTableMatches 产出（命中路径只有这一条，本族不登记 match.property / componentSet）");
     }
-    emitTable(inst, spec, match, columnTemplate);
+    if (columnTemplate) {
+      emitTable(inst, spec, match, columnTemplate);
+    } else {
+      addNode(inst.ref, spec.controlType, {}, { variant });
+      // 表内文本的角色复用结构规则登记的那一个（与作业B 的行数据同一口径）。
+      const tableInner = (templateMap.tableTemplates && templateMap.tableTemplates.innerTextPolicy) || {};
+      const tableDataRole = tableInner.role || "table-data-cell";
+      for (const ref of descendants(inst.ref)) {
+        const s = source(ref);
+        if (s.type !== "TEXT" || consumedTexts.has(ref)) continue;
+        consumedTexts.add(ref);
+        textAudit.push({
+          sourceRef: ref,
+          sourceText: s.text,
+          visibility: visible(ref),
+          role: tableDataRole,
+          decision: "omit",
+          omitReason: tableDataRole,
+          outputRefs: []
+        });
+      }
+    }
     // 变体值来自结构签名（顶点是 GROUP，没有公开属性），resolver 按 instance.variant 解析。
     componentInstances.push({
       template: "tableTemplates",
       variant,
       instanceRef: inst.ref,
       properties: {},
-      requiredSlots: [slot("table", inst.ref)]
+      requiredSlots: [slot(emitConf.slot || "table", inst.ref)]
     });
     continue;
   }
-  if (match.family === "cameraTemplates") {
+  if (emitKind === "opaque") {
     // 相机视口是**一个整体**：内部绘制内容（网格、坐标、通道名、JOG mode 等）完全不管，
     // 只发射外层的 Camera 控件（DesignPanelID / Value 空串占位 + Width/Height 取实例 bbox），
     // **不写 Style**——用运行时默认控件外观（映射表 cameraTemplates.stylePolicy 固定为 none）。
@@ -1017,7 +1035,7 @@ for (const { item: inst, match } of matched) {
       throw new Error("cameraTemplates.stylePolicy 必须是 none：相机视口用运行时默认控件外观，不发射 Style");
     }
     const attrs = {};
-    // 作业B的 familyOverlay 才登记 MTSLG 空占位；作业A直读共享类型表，不生成这些属性。
+    // 作业B的 familyOverlay 才登记 MTSLG 空占位；作业A直读库组件表，不生成这些属性。
     for (const attr of cameraSpec.mtslgAlwaysWrittenAttrs || []) attrs[attr] = "";
     addNode(inst.ref, spec.controlType, attrs, { variant });
         addInstance(match, inst.ref, []);
@@ -1042,21 +1060,29 @@ for (const { item: inst, match } of matched) {
     }
     continue;
   }
-  if (match.family === "rightSidebarTemplates" || match.family === "rightSidebarComponentTemplates" ||
-      match.family === "selectBoxTemplates" || match.family === "mainMenuTemplates") {
-    const valueText = firstText(inst.ref, s => !/^F\d+$/.test(s.text));
+  if (emitKind === "controlButton") {
+    // 取值规则全部来自该族的 emit（valueText / extraText / icon / slot），生成器不再写死。
+    const valueRule = emitConf.valueText || null;
+    const valueText = valueRule
+      ? firstText(inst.ref, s => !(valueRule.exclude ? new RegExp(valueRule.exclude).test(s.text) : false))
+      : null;
     const attrs = {};
     if (spec.style) attrs.Style = spec.style;
     if (valueText) attrs.Value = valueText.text;
     // 运行时图标：Icon 名由映射表登记（目标项目已有的资源键），台账里没有条目；
     // 其余情况仍从台账取图标名。两者都要求 IconWidth/IconHeight 来自设计稿 bbox。
-    const runtimeIcon = spec.iconPolicy === "runtime" ? spec.runtimeIcon : null;
-    const icon = runtimeIcon || (spec.iconPolicy !== "none" ? iconFor(inst.ref) : null);
+    const iconEnabled = emitConf.icon === true;
+    const runtimeIcon = iconEnabled && spec.iconPolicy === "runtime" ? spec.runtimeIcon : null;
+    const icon = iconEnabled ? (runtimeIcon || (spec.iconPolicy !== "none" ? iconFor(inst.ref) : null)) : null;
     if (icon) attrs.Icon = icon;
     const iconSize = runtimeIcon ? runtimeIconSizeFor(inst.ref) : (icon ? iconSizeFor(inst.ref) : null);
-    const fText = firstText(inst.ref, s => /^F\d+$/.test(s.text));
-    if (fText && inst.properties["显示F"] !== false) attrs.TopLeftContent = fText.text;
-    const sourceSlotRefs = [valueText?.ref, fText?.ref].filter(Boolean);
+    // 额外文本（如 F 键提示）：属性名、匹配式与开关属性都来自 emit.extraText。
+    const extraRule = emitConf.extraText || null;
+    const extraText = extraRule ? firstText(inst.ref, s => new RegExp(extraRule.match).test(s.text)) : null;
+    if (extraText && (extraRule.property ? inst.properties[extraRule.property] !== false : true)) {
+      attrs[extraRule.attr] = extraText.text;
+    }
+    const sourceSlotRefs = [valueText?.ref, extraText?.ref].filter(Boolean);
     // 值槽位登记 langRefPolicy=none 时（当前是选择框的「默认选中的名称」）：该值运行时由 IOName 数据决定，
     // 不是要翻译的固定文案 → 标记为不参与多语言，后续不产键、不挂 LangName。
     const langRefPolicy = valueSlotLangRefPolicy(spec);
@@ -1066,14 +1092,14 @@ for (const { item: inst, match } of matched) {
       ...(iconSize ? { iconSize } : {}),
       ...(langRefPolicy ? { langRefPolicy } : {}),
       sourceSlotRefs,
-      sourceSlotTexts: Object.fromEntries([valueText, fText].filter(Boolean).map(text => [text.ref, text.text]))
+      sourceSlotTexts: Object.fromEntries([valueText, extraText].filter(Boolean).map(text => [text.ref, text.text]))
     });
     if (valueText) addValueAudit(valueText.ref, inst.ref);
-    if (fText && attrs.TopLeftContent) addValueAudit(fText.ref, inst.ref);
-    addInstance({ family: match.family, componentSet: match.componentSet }, inst.ref, [slot(spec.slots[0]?.slot || "button", inst.ref)]);
+    if (extraText && attrs[extraRule.attr]) addValueAudit(extraText.ref, inst.ref);
+    addInstance({ family: match.family, componentSet: match.componentSet }, inst.ref, [slot(spec.slots[0]?.slot || emitConf.slot || "button", inst.ref)]);
     continue;
   }
-  if (match.family === "inputTemplates") {
+  if (emitKind === "controlInput") {
     const valueText = firstText(inst.ref);
     const attrs = valueText ? { Value: valueText.text } : {};
     const langRefPolicy = valueSlotLangRefPolicy(spec);
@@ -1083,20 +1109,20 @@ for (const { item: inst, match } of matched) {
           langRefPolicy ? { langRefPolicy } : {}
         ));
     if (valueText) addValueAudit(valueText.ref, inst.ref);
-    addInstance(match, inst.ref, [slot("input", inst.ref, valueText?.ref)]);
+    addInstance(match, inst.ref, [slot(emitConf.slot || "input", inst.ref, valueText?.ref)]);
     continue;
   }
-  if (match.family === "selectionTemplates") {
+  if (emitKind === "controlChoice") {
     // Selection components are icon/vector-only in this design and have no
     // TEXT child. Register the formal choice slot without inventing a Value.
     // The resolver validates the component slot while the XML keeps runtime
     // state/value attributes empty until a real binding is confirmed.
     const attrs = {};
         addNode(inst.ref, spec.controlType, attrs, { variant });
-        addInstance(match, inst.ref, [slot("choice", inst.ref)]);
+        addInstance(match, inst.ref, [slot(emitConf.slot || "choice", inst.ref)]);
     continue;
   }
-  if (match.family === "infoGroupTemplates") {
+  if (emitKind === "container") {
     // 容器类组件（信息分组 / 弹层）：发射一个 GroupBox 外壳，Header 取实例内第一条可见 TEXT。
     // 该 TEXT 作为槽位被消费（不再作为独立 TextBlock，也不进入「未映射组件内部文本」隔离）；
     // 壳内子控件由 apply-container-containment.js 按坐标完全包含关系重挂（childPolicy=nested-page-templates）。
@@ -1108,7 +1134,7 @@ for (const { item: inst, match } of matched) {
     // styleInsets 时直接报错，不猜原点。
     // 内容区原点是**路线写入规则**（作业B 的页面 XML 用坐标定位子控件），不是判定数据：
     // 作业A 的页面用 Grid 嵌套放子控件，不用内容区原点。因此这里只在表**登记了 styleInsets 这一族**时才
-    // 要求命中（登记了却缺该键 = 真登记错误）；表整族没有该块（共享类型表）时按"该路线不用它"继续。
+    // 要求命中（登记了却缺该键 = 真登记错误）；表整族没有该块（库组件表）时按"该路线不用它"继续。
     const styleInsetsDeclared = templateMap.infoGroupTemplates && templateMap.infoGroupTemplates.styleInsets;
     const styleInsets = styleInsetsDeclared || {};
     // 只认 contentInsetStyle：不再保留"用已废弃的非空 style 当查表键"的回退路径——
@@ -1131,9 +1157,10 @@ for (const { item: inst, match } of matched) {
     if (headerText) addValueAudit(headerText.ref, inst.ref);
     // 槽位 sourceRef 必须是**已发射的输出节点**（= GroupBox 自己，实例 ref），
     // 标题文本作为 valueSourceRef 被消费（与 inputTemplates 的 slot 写法一致）。
-    addInstance(match, inst.ref, [slot("header", inst.ref, headerText ? headerText.ref : undefined)]);
+    addInstance(match, inst.ref, [slot(emitConf.slot || "header", inst.ref, headerText ? headerText.ref : undefined)]);
     continue;
   }
+  // 兜底行为：buttonGroup（componentTemplates 等按钮组族）。
   const innerRef = firstInner(inst.ref);
   const groupMinWidth = Number.isFinite(Number(spec.groupMinWidth))
     ? Number(spec.groupMinWidth)

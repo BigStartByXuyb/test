@@ -1,6 +1,6 @@
 # 作业A（Mw WPF）页面格式
 
-本文是作业A 的页面格式口径：页面骨架、布局规则与 ViewModel 契约。**类型判定不在本文**——设计稿组件集/变体 → `ControlType` + 槽位由共享表 `references/component-types.json` 唯一决定；同一类型在 WPF 这一侧怎么写由 `mw-wpf-map.json` 唯一决定。
+本文是作业A 的页面格式口径：页面骨架、布局规则与 ViewModel 契约。**类型判定不在本文**——设计稿组件集/变体 → `ControlType` + 槽位由所选库的 `references/libraries/<库>/components.json` 决定、结构性表格由 `references/rules/structure.json` 决定，合并入口是 `references/libraries/<库>/type-map.json`；同一类型在 WPF 这一侧怎么写由 `mw-wpf-map.json` 唯一决定。
 
 ## 1. 页面骨架
 
@@ -26,7 +26,7 @@
 
 ## 2. 布局规则
 
-**读图口径（本路线专属）**：允许读**页面位图（.png / .jpg / .jpeg）**，用途只有一项——判断 DSL 里没有真值的**空间关系与分组意图**：哪几个条目同属一栏、哪个没有 auto-layout 的包裹层是一组。**留白只是判断分组时的观察输入**：间距本身由口径 A 从 DSL 实测几何得出，分组表里不写留白、也不写任何间距值。结论必须落成**结构化标注**，形状就是下条的**分组表 schema**（`kind` 只取 `column` / `row`，成员字段是 `members`）；它由布局推导消费，校验在推导入口做（引用的 ref 不存在、或标注与设计稿几何矛盾即失败）。**读图不得用于**：图形外观、图标含义与朝向（由 DSL 的 `rotate` / `flipH` / `flipV` 机械烘焙得出）、控件坐标与尺寸（一律取自 DSL）、组件匹配（仍按共享类型表与写法表）。
+**读图口径（本路线专属）**：允许读**页面位图（.png / .jpg / .jpeg）**，用途只有一项——判断 DSL 里没有真值的**空间关系与分组意图**：哪几个条目同属一栏、哪个没有 auto-layout 的包裹层是一组。**留白只是判断分组时的观察输入**：间距本身由口径 A 从 DSL 实测几何得出，分组表里不写留白、也不写任何间距值。结论必须落成**结构化标注**，形状就是下条的**分组表 schema**（`kind` 只取 `column` / `row`，成员字段是 `members`）；它由布局推导消费，校验在推导入口做（引用的 ref 不存在、或标注与设计稿几何矛盾即失败）。**读图不得用于**：图形外观、图标含义与朝向（由 DSL 的 `rotate` / `flipH` / `flipV` 机械烘焙得出）、控件坐标与尺寸（一律取自 DSL）、组件匹配（仍按库组件表与写法表）。
 **图→分组表这一步就是"看图"**：由执行本 skill 的模型完成（与 `ledger` / `inputs` 的"人工/AI 语义输入"同类），产物落盘成分组表；布局推导本身不调用模型，只读「处理后的 DSL + 分组表」。
 **开关与路径**：图由用户/上游导出后放到 `Generated/_inputs/<Target>.design.png` / `.design.jpg` / `.design.jpeg`——本流水线不产出图；**按设计稿原始尺寸导出**，位图尺寸必须等于 DSL 的画板尺寸，否则图上的框与 DSL 的 bbox 会整体错一个倍数。表放 `Generated/_inputs/<Target>.layout-groups.json`。
 **读图只补关系，不增删控件**：分组表只能引用处理后的 DSL 里**已有的节点 ref**（未知 ref 直接失败），它表达不了"加一个控件"或"这个控件不要"。产物里有什么控件，只由 DSL、可见性与写法表决定：设计稿里画了的就照常发射（哪怕看着像标注、像调试残留），设计稿里没有的绝不新增。要增减控件是设计侧的事，只能改设计稿。
@@ -73,6 +73,8 @@
 - **文本**：一律走 `{DynamicResource <LangName>}`，挂载属性由 `textBinding` 决定（按钮默认 `Content`，`RightButtonStyle` / `UpDownRightButtonStyle` 这类"图标上+文字下"的样式族改挂 `IconText`，`TextBlock` 挂 `Text`，`GroupBox` 挂 `Header`）。没有语言键的文本不写字面量，进发射报告的待办（值槽位登记 `langRefPolicy: "none"` 的值不在此列：它不参与多语言，门禁按同一条登记放行）。
 - **图形**：`Icon="{StaticResource <图形名>}"`，图形名取自本页 Icon 台账。
 - **协议**（`Click="{s:Action …}"`、`PageName="Jump:…"`、`IOEnable`、`IOVisible`、`IOName`）：只在有来源时发射，A 侧不写空串占位（与作业B 的"恒写空串"口径不同，因为 A 侧没有宿主恒写字段）。
+
+- **表格**：结构表格只发射 `s:IODataGrid` 外壳，**不发射列定义**——列由运行时按 `ItemsSource` 生成（控制定义 `observedAttrs` 含 `AutoGenerateColumns`）；表内文本按数据 `omit`，不进页面 TextBlock。列定义属于作业B 的页面 XML 口径（`tableTemplates.columnTemplate`），A 不登记。
 
 ## 4. ViewModel 契约
 

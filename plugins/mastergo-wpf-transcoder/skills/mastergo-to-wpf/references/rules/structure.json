@@ -1,0 +1,163 @@
+{
+  "_meta": {
+    "source": "references/rules/structure.json",
+    "note": "结构规则：不依赖某个 MasterGo 库，按 DSL 形状判定（表格结构签名、item 行、底部栏 layoutRules）。库可在 libraries/<id>/rules-overlay.json 里只写差异，加载器按顶层键深合并。"
+  },
+  "tableTemplates": {
+    "match": {
+      "structural": {
+        "nodeTypes": [
+          "GROUP"
+        ],
+        "variant": "Table",
+        "signature": {
+          "headerGroupNames": [
+            "表头"
+          ],
+          "rowGroupNames": [
+            "item"
+          ],
+          "minRows": 1,
+          "minHeaderTexts": 1
+        }
+      }
+    },
+    "structuralPolicy": "表格在团队组件库里没有组件集，设计稿里只是一个 GROUP，因此本族**只登记一条命中路径**（没有 match.property，也没有 componentSet）：节点类型 GROUP + 孩子里含名为「表头」的群组 + 至少 minRows 个名为「item」的行群组 + 表头至少有 minHeaderTexts 条可见文本，**四项同时成立**才算命中——这是与设计侧约定的表格结构身份。**图层名不参与匹配**（与「图层名称只用于核对」同一原则），本族因此不是图层名例外，图层如何命名、是否带序号都不改变命中结果。**部分命中**只有一种：表的「表头 + item 行」结构身份成立、但表头没有足够可见文本（列标题无处取值）——此时登记 pending 并写明原因，既不静默套模板，也不静默丢表；结构身份不成立的普通 GROUP 不属于候选，不产生候选记录。",
+    "columnControlTypePolicy": "strict-majority-else-TextBlock",
+    "columnControlTypePolicyNote": "列 ControlType 由该列各行的单元格机械判定：每个单元格按类型归类（输入框实例取它命中的 ControlType，纯文本取 TextBlock），严格多数（> 50%）胜出；没有严格多数时退化为 TextBlock。判定依据与每列分布写进 mapping.tableAudits[].columns，便于复核与后续调整。",
+    "rowPolicy": "row-data-not-emitted",
+    "rowPolicyNote": "表格的行是数据（PageData 文件里的记录），不是页面控件：item 行里的左标题 / 单位 / 各列值一律不发射成 IOContorl，按行登记进 mapping.tableAudits[].rows（含单元格的 DSL ref、原文与类型），供工程师据此建数据文件。行数据不得编造，只登记设计稿里真实存在的内容。",
+    "innerTextPolicy": {
+      "decision": "omit",
+      "role": "table-data-cell",
+      "note": "命中表格后，表头文本作为列标题被消费（decision=emit，承载在列节点的 Value 上）；表格内其余文本（行标题、单位、单元格文本，含输入框实例内部的固定文本）一律 decision=omit，避免泄漏成根级 TextBlock。该角色已登记进 validate-iocontrol-provenance.js 的 OMIT_ROLES。"
+    },
+    "valuePolicy": {
+      "attr": "Value",
+      "decision": "fixed-empty",
+      "allowEmpty": true,
+      "note": "DataGrid 根节点的 Value 当前阶段**固定写空串**（`Value=\"\"`）：本阶段不再要求 AI 去找数据文件名，数据源由工程师或运行时后续绑定。禁止编造文件名，也不得因为「空串」把该控件判成未完成——它是当前阶段的正式产物形态。",
+      "pendingRule": "空串必须同时带 `tableAudits[].valuePending=true` 与 Bundle `tables[].valuePending=true` 作为**待绑定提示**（便于工程师接手时一眼看到哪张表还没绑数据源）；该标记是提示性审计字段，不是交付门禁，也不影响 provenance/坐标门禁的通过。工程师绑定真实数据文件名后把 `valuePending` 置 false。"
+    },
+    "variants": {
+      "Table": {
+        "controlType": "DataGrid",
+        "style": null,
+        "iconPolicy": "none",
+        "childPolicy": "columns-from-page-mapping",
+        "requiredAttrsNote": "本族不登记 requiredAttrs；必写字段集的唯一登记点是作业B 的路线写入表 references/adapters/mtslg-iocontrol/mtslg-iocontrol-map.json 的 controlTypeRequiredAttrs.DataGrid（仅作业B；作业A 的类型判定入口不含此块）。",
+        "slots": [
+          {
+            "slot": "table",
+            "controlType": "DataGrid",
+            "iconPolicy": "none",
+            "note": "本槽位只固定 ControlType 与「根节点就是这张表」的结构事实；根节点属性的来源与占位口径一律以同族 valuePolicy 为唯一真值源，不在此复述。"
+          }
+        ]
+      }
+    },
+    "emit": {
+      "kind": "table",
+      "slot": "table"
+    },
+    "routeNote": "valuePolicy / rowPolicy / innerTextPolicy 只在作业B 发射列定义与行数据时使用；作业A 只命中结构并发射 DataGrid 外壳（列由运行时按 ItemsSource 生成），不消费这些写入策略。"
+  },
+  "layoutRules": {
+    "_note": "底部栏 → Layout MenuItem 的规则。只有布局侧脚本（gen-mtslg-layout-manifest.js / gen-mtslg-layout.js）读取，不参与 IOContorl 模板匹配。",
+    "bottomBar": {
+      "match": {
+        "_note": "底部栏变体的匹配键：componentName=true 表示「变体值 = 被引用组件的名字（实例的 name）」。实测底部栏实例的属性里没有变体信息（properties 只有 实例/显示icon/显示文案/显示F，或为空），它们引用的是独立组件本体（名字即变体值，如 非首页-长方形、首页-长方形），因此底部栏与右栏独立组件族一样按「组件名」匹配；一族一个键，与组件模板族同一套机制。",
+        "componentName": true
+      },
+      "residentGroupPattern": "常驻(button|按钮|分组)",
+      "fKeyPattern": "^F\\d+$",
+      "decorativeNamePattern": "背景|分割",
+      "menuItemFlags": {
+        "_note": "MenuItem 的设计稿标记：命中才写属性，未命中不发射该属性（不是恒写字段）。attr / 数值阈值 / exclude* 开关都由 gen-mtslg-layout-manifest.js 与 gen-mtslg-layout.js 直接读取。",
+        "redText": {
+          "attr": "IsNeedRedMark",
+          "minRed": 180,
+          "maxGreenBlue": 100,
+          "note": "颜色取菜单项文案 TEXT 的 _color（取不到时回退 fill→styles 的值）；属于红色系（R≥minRed 且 G≤maxGreenBlue 且 B≤maxGreenBlue，实测 #F8274B）时写 <attr>=\"true\"。"
+        },
+        "statusBox": {
+          "attr": "IsShowStatus",
+          "nodeTypes": [
+            "GROUP",
+            "LAYER"
+          ],
+          "minSize": 8,
+          "maxSize": 32,
+          "maxOffsetX": 20,
+          "maxOffsetY": 20,
+          "excludeIconSubtree": true,
+          "note": "菜单项内存在左上角小方框时写 <attr>=\"true\"：节点类型必须在 nodeTypes 内（实测状态方框是 GROUP 组 2492 + LAYER 矩形，图标是 INSTANCE + PATH，因此排除 INSTANCE/PATH/TEXT 即可区分），宽高 minSize–maxSize px，相对菜单项左上角 x≤maxOffsetX 且 y≤maxOffsetY；excludeIconSubtree=true 时再排除图标映射命中的几何子树。实测 18×18@8,8。"
+        }
+      },
+      "menuItemAlwaysWrittenAttrs": [
+        "LangName",
+        "PageName",
+        "IOCommand",
+        "IOVisible",
+        "IOEnable"
+      ],
+      "iconSizeAttrs": [
+        "IconWidth",
+        "IconHeight"
+      ],
+      "variants": {
+        "首页-长方形": {
+          "topLeftContent": "none"
+        },
+        "非首页-长方形": {
+          "topLeftContent": "text"
+        },
+        "底部栏/非首页-长方形": {
+          "topLeftContent": "text"
+        },
+        "方-icon+文案": {
+          "topLeftContent": "none"
+        },
+        "方-icon": {
+          "topLeftContent": "none"
+        },
+        "非首页-F": {
+          "topLeftContent": "text"
+        },
+        "非首页-文案": {
+          "topLeftContent": "none"
+        },
+        "非首页- F": {
+          "topLeftContent": "text"
+        },
+        "DI 显示-0": {
+          "topLeftContent": "none"
+        },
+        "DI 显示-1000": {
+          "topLeftContent": "none"
+        },
+        "DI 显示-2000": {
+          "topLeftContent": "none"
+        },
+        "DI 显示-3000": {
+          "topLeftContent": "none"
+        },
+        "DI 显示-4000": {
+          "topLeftContent": "none"
+        },
+        "DI 显示-5000": {
+          "topLeftContent": "none"
+        },
+        "DO 显示-0": {
+          "topLeftContent": "none"
+        },
+        "DO 显示-1000": {
+          "topLeftContent": "none"
+        },
+        "DO 显示-2000": {
+          "topLeftContent": "none"
+        }
+      }
+    }
+  }
+}

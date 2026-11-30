@@ -3,7 +3,7 @@
     "source": "references/adapters/mw-wpf/mw-wpf-map.json",
     "note": [
       "作业A（mw-wpf）写法表：组件类型 → WPF/XAML 怎么写。",
-      "组件类型本身（设计稿组件集/变体 → ControlType）由共享类型表 references/component-types.json 唯一决定；本文件只登记「同一类型在 WPF 这一侧怎么写」，不重复类型判定。",
+      "组件类型本身（设计稿组件集/变体 → ControlType）由所选库的 components.json 决定、结构性表格由 references/rules/structure.json 决定，合并入口是 references/libraries/<库>/type-map.json；本文件只登记「同一类型在 WPF 这一侧怎么写」，不重复类型判定。",
       "控件元素、样式键、文本/图形挂载和协议均由本写法表定义；证据列登记可核查的真实页面或程序集依据。",
       "observedAttrs 与 layoutAttrs 是真实页面的抽样证据，不是属性白名单；layoutAttrs 记录布局属性，observedAttrs 记录其他可见属性。跨度由布局推导按控件覆盖带数写出，任何可落格类型都可能带 Grid.RowSpan / Grid.ColumnSpan，口径以 mw-wpf-mode.md 为准。",
       "布局定位、尺寸/对齐、约束、文本、图形、样式和 protocols 均由各自专用通道发射。",
@@ -506,7 +506,7 @@
         "IOEnable=表达式|true",
         "IOVisible=表达式"
       ],
-      "tableRule": "列定义来自共享类型表的表族 columnControlTypePolicy；列控件类型仍由共享类型决定，本表只登记列单元格控件怎么写（TextBlock → Text={DynamicResource}）",
+      "tableRule": "作业A 不发射列定义：结构表格只发 DataGrid 外壳，列由运行时按 ItemsSource 生成（observedAttrs 含 AutoGenerateColumns），表内文本按数据 omit；结构与命中口径见 references/rules/structure.json 的 tableTemplates。",
       "evidence": [],
       "status": "manual-only"
     },
@@ -555,7 +555,7 @@
       "protocols": [],
       "evidence": [],
       "status": "pending",
-      "note": "A 侧没有 Border 控件：框架把它做成附加属性 controls:BorderElement.*（作用在承载元素上）。共享类型表把它判为 Border 的实例，A 发射前必须由人工确认落到哪个承载元素，禁止自行挑一个控件承载。"
+      "note": "A 侧没有 Border 控件：框架把它做成附加属性 controls:BorderElement.*（作用在承载元素上）。库组件表把它判为 Border 的实例，A 发射前必须由人工确认落到哪个承载元素，禁止自行挑一个控件承载。"
     },
     "Camera": {
       "element": "camera:CameraControl",
@@ -571,7 +571,7 @@
       ],
       "protocols": [],
       "evidence": [
-        "共享类型表 cameraTemplates.controlType=Camera（9 个变体）",
+        "库组件表 cameraTemplates.controlType=Camera（9 个变体）",
         "MTBase/Gui/UserControls/MaxWell.CameraDevice.dll：公开 WPF UserControl MaxWell.CameraDevice.CameraControl；程序集成员证据含 DesignPanelID、CameraName 与图像属性",
         "目标框架项目已编译 camera:CameraControl 页面；真实业务页与运行时加载待确认"
       ],

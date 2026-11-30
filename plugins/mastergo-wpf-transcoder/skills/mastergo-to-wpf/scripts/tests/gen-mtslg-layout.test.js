@@ -465,7 +465,7 @@ assert.deepStrictEqual(
   ["LangName", "PageName", "IOCommand", "IOVisible", "IOEnable"],
   "MenuItem 常驻属性表必须与页面 XML 按钮族同策略（含 IOEnable）"
 );
-// 覆盖共享类型表与路由映射表两个文件（拆分后单看路由文件会漏判）
+// 覆盖库组件表与路由映射表两个文件（拆分后单看路由文件会漏判）
 const mapText = JSON.stringify(realMap);
 assert.strictEqual(mapText.indexOf("parentVariants"), -1, "右栏 parentVariants 建模必须保持作废");
 assert.strictEqual(mapText.indexOf("父节点语义"), -1, "映射表不得再出现“父节点语义”匹配层");

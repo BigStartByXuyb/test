@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 
-// A 路线样式族覆盖门禁：共享类型表可命中的每个变体，都必须能从写法表解析出一个有效样式键；
+// A 路线样式族覆盖门禁：库组件表可命中的每个变体，都必须能从写法表解析出一个有效样式键；
 // 写法表自己的样式规则也只能引用已登记 ControlType 与已登记样式键。
 
 const assert = require("node:assert/strict");
@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const TYPES_PATH = path.join(ROOT, "references", "component-types.json");
+const TYPES_PATH = path.join(ROOT, "references", "libraries", "laser", "components.json");
 const MAP_PATH = path.join(ROOT, "references", "adapters", "mw-wpf", "mw-wpf-map.json");
 
 const types = JSON.parse(fs.readFileSync(TYPES_PATH, "utf8"));

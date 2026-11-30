@@ -1,0 +1,7 @@
+{
+  "_meta": {
+    "note": "类型判定入口：把结构规则与所选库的组件表合并成一份完整映射表（作业A 用它，作业B 从路线表的 extends 得到同一份）。只经 scripts/lib/load-template-map.js 读取。"
+  },
+  "extends": "components.json",
+  "structureRules": "../../rules/structure.json"
+}

@@ -29,12 +29,12 @@
 - 没有目标项目键时，允许使用页面内唯一的临时 Geometry 键，状态标记 `provisional` 并保留 `sourceId` / `sourceRef`；临时键必须写入 mapping/manifest。
 - 只有未被任何实际 Icon 槽位引用的 PATH 候选才进入 `candidates` / `unmapped`，不进入 XAML。XAML 注释只写中文名称，溯源与 `keyStatus` 写入 mapping/manifest。
 
-**哪些图形要进本页台账（结论由脚本给出，本表只解释依据）**：判据是「该图形是否被本页某个 Icon 槽位引用」。这条结论由 `discover-mtslg-page-icon-map.js` **机械给出**：每条候选带 `registration.register`（要不要登记）、`registration.basis`（判据名）、`registration.source`（真值源里的具体登记项），输出的 `mustName` 就是命名表**必须恰好覆盖**的候选下标；`build-icon-ledger.mjs` 按它双向门禁——漏定名（槽位引用了却没登记）与多定名（没有任何槽位引用却登记，变成 `Icons.xaml` 里的死资源）都直接失败。判据的唯一实现在 `scripts/adapters/mtslg-iocontrol/lib/icon-registration-policy.js`，取值全部读 `mtslg-iocontrol-map.json`（各变体的 `iconPolicy`、`layoutRules.bottomBar` 下的变体名 / 常驻分组模式 / 装饰名模式）与 `scripts/lib/mastergo-rules.js` 的宿主壳标记词：**本表不复制这些清单，也不要求人工再推一遍**。
+**哪些图形要进本页台账（结论由脚本给出，本表只解释依据）**：判据是「该图形是否被本页某个 Icon 槽位引用」。这条结论由 `discover-mtslg-page-icon-map.js` **机械给出**：每条候选带 `registration.register`（要不要登记）、`registration.basis`（判据名）、`registration.source`（真值源里的具体登记项），输出的 `mustName` 就是命名表**必须恰好覆盖**的候选下标；`build-icon-ledger.mjs` 按它双向门禁——漏定名（槽位引用了却没登记）与多定名（没有任何槽位引用却登记，变成 `Icons.xaml` 里的死资源）都直接失败。判据的唯一实现在 `scripts/adapters/mtslg-iocontrol/lib/icon-registration-policy.js`，取值读库组件表（各变体的 `iconPolicy`）与 `references/rules/structure.json`（`layoutRules.bottomBar` 下的变体名 / 常驻分组模式 / 装饰名模式）与 `scripts/lib/mastergo-rules.js` 的宿主壳标记词：**本表不复制这些清单，也不要求人工再推一遍**。
 
 结论只有两条依据（"谁会把图形写进产物"），理解这两条即可：
 
 1. **组件模板族**（登记在 map **顶层**的各族）：命中实例的变体登记了图标槽位时，该控件的 `Icon=` 取本页台账条目 → **要登记**。两种"不登记"的语义**互不相同，别合并**：① 该策略声明这个槽位**没有图标** → 没有图形可登记；② 该策略声明图标**由目标项目提供** → 本页不出图，台账里也不该有该条目，多出来的会被剔除并记进审计 `runtimeIcons`。一个按钮挂多个图形时要各自成条、不合并。
-2. **布局族**（登记在 map 的 `layoutRules` 下、按**组件名**匹配的那一族，**不是**顶层模板族。该族 `match` 块登记的键 **判定时照 `mtslg-iocontrol-map.json` 读，本表不复制**）：会生成 MenuItem 的按钮，其 `Icon=` 由 layout 脚本从本页台账取 → 其子树里的图形**要登记**；`layoutRules.bottomBar` 登记的**常驻分组**不生成 MenuItem、不占 Index（框架单独处理），其中的按钮**不登记**；变体子树内的背景 / 分割按装饰名模式判，**不登记**。
+2. **布局族**（登记在 map 的 `layoutRules` 下、按**组件名**匹配的那一族，**不是**顶层模板族。该族 `match` 块登记的键 **判定时照 `references/rules/structure.json` 读，本表不复制**）：会生成 MenuItem 的按钮，其 `Icon=` 由 layout 脚本从本页台账取 → 其子树里的图形**要登记**；`layoutRules.bottomBar` 登记的**常驻分组**不生成 MenuItem、不占 Index（框架单独处理），其中的按钮**不登记**；变体子树内的背景 / 分割按装饰名模式判，**不登记**。
 3. **相机视口内部的绘制**（相机组件族）与**宿主公共栏的图形**：相机视口是整体、宿主栏由宿主提供，两处内部图形**不登记**。其它 omit `role` 的图形同样不登记，角色清单与含义见第 5 节 omit 角色表（该表与 `validate-iocontrol-provenance.js` 的 `OMIT_ROLES` 之间有门禁同步，本表不复制）。
 
 **MenuItem 的图标从哪来**（决定了"要不要登记"为什么重要）：`gen-mtslg-layout-manifest.js` 的 `iconEntryOf()` 拿菜单项实例的 DSL 节点，在**本页图标台账**里按 `ref` → `sourceId` → 几何键查条目，查到就用台账条目的 `name` 写进 `Icon="..."`——**台账里没有就没有 Icon**。

@@ -12,6 +12,8 @@ description: 将明确要求的 MasterGo 设计稿转换为 MTSLG IOContorl XML�
 
 路线只决定**同一份类型判定结果怎么写**、以及 `mapping` / `layout` / `bundle` / `gates` / `verify` 用哪个脚本；用哪些脚本、读哪张表、产物落在哪，由 `references/adapters/<路线>/adapter.json` 描述符给出，`run-all.ps1 -Mode <路线>` 按它派发。**一次运行只走一条路线**：续跑不能换路线（换路线要从 `fetch` 新开运行），也不得生成混合产物。
 
+**组件库**：`run-all.ps1 -Library <库>`（默认 `laser`；库目录见 `references/libraries/`）。一次运行只加载一个库，同名族不会互串；换库不改路线代码；若库带 `rules-overlay.json`，结构规则与产物会随之变化，必须重跑门禁。
+
 本文件只写**模型必须做的判断**和**每条规则的唯一入口**。脚本已 fail-closed 强制的规则不在这里复述（复述只会与脚本漂移），完整口径一律在 reference 与脚本里。
 
 ### 读取纪律（避免把"照步骤执行"变成"通读实现"）
@@ -78,7 +80,7 @@ description: 将明确要求的 MasterGo 设计稿转换为 MTSLG IOContorl XML�
 | 11 | `gates` | 严格门禁（审计逐条断言） |
 | 12 | `verify` | 四项独立验证（provenance / 坐标 / Icon / 结构） |
 
-- **作业 A 的差异**（步骤号与名称不变，步内命令与产物不同）：`mapping` = 共享类型判定（只读共享类型表，产出 `Generated/<Target>.component-types.json`）；`layout` = 共用 Layout 清单推导 **+** 布局产物推导 `Generated/<Target>.wpf-layout.json`（分区 → 行列 → 格子；口径 A 成带：带＝条目＋它后面的间距、大空档单独成星号带、没打组的地方补合成容器；格子登记设计稿尺寸与控件在格内的偏移）；`bundle` = 真控件 `View.xaml`（含本页 Icon 字典合并点）+ 宿主壳 + 本页 Icon/语言字典 + Layout 注册，**不发射 IOContorl 页面 XML**；`gates` / `verify` = 布局门禁（越界 / 锚点格冲突 / 禁止类型 / 尺寸来源 / 协议 / 资源键 / 硬编码文本 / 尺寸约束一致性与落格 / 格子尺寸与尺寸·对齐发射；失败与提示的逐条口径见 `references/adapters/mw-wpf/page-build-rules.md` 第 4 节，布局规则见 `references/adapters/mw-wpf/mw-wpf-mode.md` 第 2 节，此处不复述）。`fetch`、`capture`、`svg`、`visibility`、`ledger`、`inputs` 这些步骤两条路线沿用同一套；`discover` 用同一套脚本，`--template-map` 按路线取共享类型表或路线映射表。
+- **作业 A 的差异**（步骤号与名称不变，步内命令与产物不同）：`mapping` = 类型判定（只读所选库的类型判定表 `references/libraries/<库>/type-map.json`，产出 `Generated/<Target>.component-types.json`）；`layout` = 共用 Layout 清单推导 **+** 布局产物推导 `Generated/<Target>.wpf-layout.json`（分区 → 行列 → 格子；口径 A 成带：带＝条目＋它后面的间距、大空档单独成星号带、没打组的地方补合成容器；格子登记设计稿尺寸与控件在格内的偏移）；`bundle` = 真控件 `View.xaml`（含本页 Icon 字典合并点）+ 宿主壳 + 本页 Icon/语言字典 + Layout 注册，**不发射 IOContorl 页面 XML**；`gates` / `verify` = 布局门禁（越界 / 锚点格冲突 / 禁止类型 / 尺寸来源 / 协议 / 资源键 / 硬编码文本 / 尺寸约束一致性与落格 / 格子尺寸与尺寸·对齐发射；失败与提示的逐条口径见 `references/adapters/mw-wpf/page-build-rules.md` 第 4 节，布局规则见 `references/adapters/mw-wpf/mw-wpf-mode.md` 第 2 节，此处不复述）。`fetch`、`capture`、`svg`、`visibility`、`ledger`、`inputs` 这些步骤两条路线沿用同一套；`discover` 用同一套脚本，`--template-map` 按路线取所选库的类型判定表或路线映射表。
 
 - **每一步的输入 / 产物 / 失败语义 / 怎么修：`references/adapters/mtslg-iocontrol/pipeline-contract.md`**。该文件由 `run-all.ps1` 的步骤定义生成（`node scripts/core/gen-pipeline-contract.mjs`），**真值源是脚本**；要改契约就改脚本再重新生成，手改文档会挂测试。
 - 运行登记表：`<项目>/Generated/runs/<Target>/run.json`，规则是「**产出即登记、消费只按登记取、未登记的旧同名文件一律拒绝**」；清单里的采集输入（`dslPath` / `visibilityPath` / `svgPath`）都从登记表解析并校验 `sha256`。断点续跑用 `-Progress <步骤名>`（续跑的身份与登记表口径、可改语义输入见 `references/adapters/mtslg-iocontrol/bundle-manifest.md` 第 7 节）。
@@ -112,7 +114,7 @@ pwsh -NoProfile -File <skill>\scripts\entry\run-all.ps1 -List -Format json -OutF
 - **页面节点 ID**：`MX_` + `sha256(页面键 + 节点 ref)` 前 32 位；禁止用遍历序号当节点身份，人工维护约定随属性一起写在 mapping → `mtslg-mode.md` 第 2 节
 - **图标是页面级资源**：本页 `Icons.xaml` 的键必须页面内唯一、并被本页（含 Layout 菜单项）引用；禁止由图层 ID / 坐标 / 外观拼名（如 `MGIcon_<layer-id>`）。**哪些图形要登记由 `discover` 步骤机械给出**（候选的 `registration.register` / `mustName`，判据实现 `scripts/adapters/mtslg-iocontrol/lib/icon-registration-policy.js`），命名表与它**必须一一对应**（漏定名 / 多定名都失败，`build-icon-ledger.mjs` 双向门禁）→ `references/adapters/mtslg-iocontrol/page-build-rules.md` 第 2 节
 - **页面输出目录**：一页一目录（页面 XML / Icon / 语言字典同页目录，Layout 项目级共享）+ 运行目录解析优先级 → `references/adapters/mtslg-iocontrol/page-build-rules.md` 第 1 节
-- **组件族细则**：表格族 `tableTemplates` 按结构签名命中并发射 `DataGrid`（列定义来自 `columnTemplate`，行是数据不发射控件）；相机族 `cameraTemplates` 内部文本整体 omit；两条路线的 `TextBlock` 都不发射常规 `Width`，A 发射 DSL `constraints` 的 `MinWidth` / `MaxWidth` / `MinHeight` / `MaxHeight`，B 只发射 `MinWidth` / `MaxWidth`；`FontWeight`、`Align`（恒写且只有 `TextBlock` 有：设计稿 `textAlign=right` → `Right`，其余含缺失 → `Left` 默认左对齐；`Align=Right` 时 `Left` 的口径变成"以控件右上角为原点量到父容器外框右边缘的距离"）与换行（`&#x0a;`、`U+2028`）都有确定口径 → `feishu-component-library-mapping.md` + 共享类型表 `references/component-types.json`（各模板族的 `match` / `variants`）
+- **组件族细则**：表格族 `tableTemplates` 按结构签名命中并发射 `DataGrid`（列定义来自 `columnTemplate`，只作业B 发射列定义；作业A 只发 DataGrid 外壳、列由运行时按 `ItemsSource` 生成；行是数据不发射控件）；相机族 `cameraTemplates` 内部文本整体 omit；两条路线的 `TextBlock` 都不发射常规 `Width`，A 发射 DSL `constraints` 的 `MinWidth` / `MaxWidth` / `MinHeight` / `MaxHeight`，B 只发射 `MinWidth` / `MaxWidth`；`FontWeight`、`Align`（恒写且只有 `TextBlock` 有：设计稿 `textAlign=right` → `Right`，其余含缺失 → `Left` 默认左对齐；`Align=Right` 时 `Left` 的口径变成"以控件右上角为原点量到父容器外框右边缘的距离"）与换行（`&#x0a;`、`U+2028`）都有确定口径 → `feishu-component-library-mapping.md` + 库组件表 `references/libraries/<库>/components.json`（组件族的 `match` / `variants`；结构族 `tableTemplates` 与 `layoutRules` 在 `references/rules/structure.json`）
 - **页面级 / 项目级边界**：页面 XML、本页 Icon、本页语言字典、本页 View/ViewModel、本页 mapping 与审计是页面级（跨页不得同名、不得互相引用）；`Resources/Layout/Layout.xml`、`.csproj`、`framework.config.json` 是项目级，本页只增量写自己的注册
 - **不得把 WPF 私有协议写进 IOContorl**：如 `s:Action`、WPF `PageName`、ResourceDictionary 或绑定语法
 
@@ -140,5 +142,5 @@ pwsh -NoProfile -File <skill>\scripts\entry\run-all.ps1 -List -Format json -OutF
 - 作业 A 必读：`references/adapters/mw-wpf/mw-wpf-mode.md`（页面格式、骨架、布局规则、ViewModel 概览）。
 - 触发才读：`references/adapters/mtslg-iocontrol/pipeline-contract.md`（跑流水线时）；`references/adapters/mtslg-iocontrol/page-build-rules.md`（处理图标命名/几何来源、多语言译文与词典、输出目录、可见性 omit 角色、辅助脚本触发时）；设计稿含顶部栏/底部栏或快捷键，或本次要创建/修改 Layout 注册 → `references/adapters/mtslg-iocontrol/feishu-layout-mapping.md`；要写或改 Bundle 清单 → `references/adapters/mtslg-iocontrol/bundle-manifest.md`。
 - 作业 A 触发才读：`references/adapters/mw-wpf/page-build-rules.md`（产物布局、本页 Icon 字典与合并点、多语言键、写入门禁）；要改 A 的写法或样式族 → `references/adapters/mw-wpf/mw-wpf-map.json`；要改 A 的 ViewModel 固定成员、按钮方法名或宿主壳生成契约 → `references/adapters/mw-wpf/page-shell-generator.md`。
-- **默认不预读**：`references/adapters/mtslg-iocontrol/feishu-component-library-mapping.md`、共享类型表 `references/component-types.json` 与路线映射表 `references/adapters/mtslg-iocontrol/mtslg-iocontrol-map.json`——组件匹配、`ControlType`、槽位与属性白名单由 `resolve-mtslg-template-mapping.js` / `gen-mtslg-mapping-from-dsl.js` 在生成期按映射表执行；两个 JSON 都只经 `scripts/lib/load-template-map.js` 读取。只有脚本报出 `pending` / `unmappedComponents` / `templateConflicts` 时，才按关键词定点查（不通读）。
+- **默认不预读**：`references/adapters/mtslg-iocontrol/feishu-component-library-mapping.md`、库组件表 `references/libraries/<库>/components.json` 与路线映射表 `references/adapters/mtslg-iocontrol/mtslg-iocontrol-map.json`——组件匹配、`ControlType`、槽位与属性白名单由 `resolve-mtslg-template-mapping.js` / `gen-mtslg-mapping-from-dsl.js` 在生成期按映射表执行；这些表都只经 `scripts/lib/load-template-map.js` 读取。只有脚本报出 `pending` / `unmappedComponents` / `templateConflicts` 时，才按关键词定点查（不通读）。
 - 按需：`references/project-adapter-initialization.md`（项目首次适配）、`references/mastergo-component-mapping-rules.md`（两条作业共用的来源链规则）、`references/style-library-profiles.md`（多套样式/主题/图标库并存时）。

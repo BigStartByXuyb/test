@@ -23,7 +23,7 @@ plugins/mastergo-wpf-transcoder/
 ├─ skills/
 │  ├─ mastergo-to-wpf/             # 主 Skill：流程路由 + 参考文档 + 全部脚本
 │  │  ├─ SKILL.md                  # 唯一流程路由与硬规则总表
-│  │  ├─ references/               # 规则事实源（适配器规则、映射表、共享类型表）
+│  │  ├─ references/               # 规则事实源（结构规则、各库组件表、路线映射表）
 │  │  └─ scripts/                  # 交付链路脚本（运行时），按职责分桶
 │  │     ├─ core/                   # 与目标无关：取数、快照、显隐、运行登记表、契约与仓库门禁
 │  │     ├─ host/                   # WPF 宿主壳生成（两条路线共用）
@@ -45,9 +45,9 @@ flowchart LR
   E --> F[页面图标映射 JSON]
   C --> G[组件映射 mapping 生成]
   F --> G
-  H[共享类型表 component-types.json] --> G
+  H[所选库组件表 + 结构规则表] --> G
   H2[路线映射表 <路线>-map.json] --> G
-  G --> I[模板解析: 槽位与固定字段 / 表格结构签名 → DataGrid + 列定义]
+  G --> I[模板解析: 槽位与固定字段 / 表格结构签名 → DataGrid（B：+列定义；A：外壳）]
   I --> I2[作业A: Grid 布局推导 wpf-layout（分区 → 行列 → 格子）]
   I --> Q[容器嵌套重挂: 按坐标完全包含重挂容器子控件]
   Q --> J[语言键派生 + LangName 绑定]
@@ -70,7 +70,7 @@ flowchart LR
 | 采集 | `call-mastergo-mcp.js`、`mastergo-dsl-pipeline.ps1` | 调 MCP、落盘快照、校验根/父子链/唯一 ref、产出覆盖报告 |
 | 事实提取 | `resolve-mastergo-visibility.js` | 机械输出可见性与 TEXT/PATH 索引，不判控件类型 |
 | 图标 | `discover-mtslg-page-icon-map.js`、`gen-mtslg-page-icons.js` | 发现候选、生成页面 Icon（XAML Geometry） |
-| 映射 | `gen-mtslg-mapping-from-dsl.js`、`resolve-mtslg-template-mapping.js` | 从 DSL 建立 mapping、按模板解析槽位与固定字段；表格族（`tableTemplates`）按「结构签名（GROUP + 表头群组 + item 行群组 + 表头可见文本，图层名不参与匹配）」发射 DataGrid 根节点与列定义子节点，行数据只登记进 `mapping.tableAudits[].rows` 不发射控件，`tableAudits[].valuePending` 标记待绑定的数据源 |
+| 映射 | `gen-mtslg-mapping-from-dsl.js`、`resolve-mtslg-template-mapping.js` | 从 DSL 建立 mapping、按模板解析槽位与固定字段；表格族（`tableTemplates`）按「结构签名（GROUP + 表头群组 + item 行群组 + 表头可见文本，图层名不参与匹配）」发射 DataGrid 根节点与列定义子节点（列定义子节点仅作业B；作业A 只发 DataGrid 外壳，列由运行时按 `ItemsSource` 生成），行数据只登记进 `mapping.tableAudits[].rows` 不发射控件，`tableAudits[].valuePending` 标记待绑定的数据源 |
 | 容器嵌套 | `apply-container-containment.js` | **Bundle 默认自动调用**（在模板解析之后、语言键派生之前）：把命中 `childPolicy=nested-page-templates` 的容器按「坐标完全包含」重挂子控件、改写 `parent`/`layoutParent` 并重算 `expectedLeft/expectedTop`；报告 `Generated/<页面名>.nesting-report.json`；`manifest.nesting.enabled=false` 可关闭 |
 | Layout | `gen-mtslg-layout-manifest.js`、`gen-mtslg-layout.js` | 机械推导 `menuItems` 清单、发射/增量更新 Layout.xml |
 | 页面发射 | `gen-iocontrol-xml.js` | 发射页面 IOContorl XML（fresh / merge） |
@@ -107,9 +107,11 @@ flowchart LR
 
 | 层 | 位置（仓库内路径一律以插件根为基准） | 作用 |
 |---|---|---|
-| 组件集 / 变体 / 槽位（跨路线共用） | `skills/mastergo-to-wpf/references/component-types.json` | **机器可读事实源**：各模板族（`match`、`variants`）、跨路线共用的 `layoutRules` |
-| 路线写入规则 | `skills/mastergo-to-wpf/references/adapters/<路线>/<路线>-map.json` | **机器可读事实源**：该路线的控件写法。作业 B 写法表声明 `extends`，与共享类型表经加载器合并；作业 A 的 `mw-wpf-map.json` 是独立的平面写法表，不声明 `extends`。 |
-| 组合映射表读取 | `skills/mastergo-to-wpf/scripts/lib/load-template-map.js` | 共享组件映射与声明 `extends` 的路线表经此入口组合；作业 B 的写入表通过 `extends` 合并共享表。作业 A 的 `adapter.json.typeMap` 是类型判定输入，`templateMap` 指向独立平面 `mw-wpf-map.json`，由 XAML 发射器、门禁与宿主按普通 JSON 读取；回归测试禁止该写入表声明 `extends` 或 `familyOverlays`。 |
+| 结构规则（与库无关） | `skills/mastergo-to-wpf/references/rules/structure.json` | **机器可读事实源**：表格结构签名、`item` 行、GROUP 展平、底部栏 `layoutRules`；某个库要不同参数时只在该库的 `rules-overlay.json` 里写差异 |
+| 库组件表（按库隔离） | `skills/mastergo-to-wpf/references/libraries/<库>/components.json` | **机器可读事实源**：该库的各模板族（`match`、`variants`、`emit.kind`）；`libraries/<库>/type-map.json` 是类型判定入口（合并结构规则与库表） |
+| 库清单 | `skills/mastergo-to-wpf/references/libraries/<库>/library.json` | 库名与 MasterGo 文件 id；一次运行只加载所选库（`run-all.ps1 -Library <库>` / `MASTERGO_LIBRARY`），同名族不会互串 |
+| 路线写入规则 | `skills/mastergo-to-wpf/references/adapters/<路线>/<路线>-map.json` | **机器可读事实源**：该路线的控件写法。作业 B 写法表声明 `extends`（指向默认库）与 `structureRules`，经加载器合并；作业 A 的 `mw-wpf-map.json` 是独立的平面写法表，不声明 `extends`。 |
+| 组合映射表读取 | `skills/mastergo-to-wpf/scripts/lib/load-template-map.js` | 按「结构规则 → 库级覆盖 → 库组件表 → 路线写入规则」合并成一份（形状与拆分前一致）；`MASTERGO_LIBRARY` 决定用哪个库。作业 A 的 `adapter.json.typeMap` 是类型判定输入（`libraries/<库>/type-map.json`），`templateMap` 指向独立平面 `mw-wpf-map.json`；回归测试禁止该写入表声明 `extends` 或 `familyOverlays`。 |
 | 组件映射说明 | `skills/mastergo-to-wpf/references/adapters/mtslg-iocontrol/feishu-component-library-mapping.md` | 模板与槽位的人读口径（与在线阅读副本同步） |
 | 页面壳层与 Layout | `skills/mastergo-to-wpf/references/adapters/mtslg-iocontrol/feishu-layout-mapping.md` | MenuItem 常驻属性、Index、设计稿标记（与在线阅读副本同步） |
 | 页面格式与验证 | `skills/mastergo-to-wpf/references/adapters/mtslg-iocontrol/mtslg-mode.md` | 坐标、TextBlock 尺寸、运行时约束、验证流程 |
@@ -176,7 +178,7 @@ DSL/mapping 文案 ──► 英文等译文由 AI 产出 translations 清单并
 | 新增控件类型的固定字段 | 路线映射表的 `controlTypeRequiredAttrs`（+ `controlTypeAttrDefaults`）；发射与校验自动跟随 |
 | 新增页面 | 写 bundle 输入清单（`dslPath`/`visibilityPath`/`iconMapPath`/`menuItems`…）→ 跑 `gen-mastergo-page-bundle.js` |
 | 新增语言 | manifest 的 `languages.locales` + 对应译文清单 |
-| 新增 Layout 行为 | 共享类型表的 `layoutRules.bottomBar`（含 `menuItemFlags`）+ 路线映射表 + `feishu-layout-mapping.md` |
+| 新增 Layout 行为 | 结构规则表的 `layoutRules.bottomBar`（含 `menuItemFlags`）+ 路线映射表 + `feishu-layout-mapping.md` |
 | 新增校验 | 加到 `validate-iocontrol-provenance.js` / `check-iocontrol-coords.js`，并补 fixture |
 
 ## 10. 环境与运行
@@ -185,7 +187,7 @@ DSL/mapping 文案 ──► 英文等译文由 AI 产出 translations 清单并
 - 运行入口是插件内唯一的 `skills/mastergo-to-wpf/scripts/entry/run-all.ps1`；驱动任意目标项目用 `-ProjectRoot <项目> -Target <Target>`，脚本不拷进项目。
 - Node.js 运行全部 JS 脚本；MasterGo MCP 通过 `call-mastergo-mcp.js` 调用（token 不落盘）。
 - **文档同步工具（可选，非交付链路依赖）**：把本地规则文档同步到团队在线文档时，使用本机已授权的飞书文档 CLI（可检索/读写云文档）按标题定位并比对；它不是生成或校验流程的运行依赖，环境没有该工具时跳过同步步骤，并在交付说明里标注"在线文档未同步"，不得因此阻塞页面交付。
-- 本地回归：`node --test "skills/mastergo-to-wpf/scripts/tests/*.test.js"`（跑满 `scripts/tests/` 下全部用例，含脚本复用门禁 `script-duplication.test.js`、文本换行口径 `text-newline.test.js`、文档预算 `doc-budget.test.js`、流水线契约 `pipeline-contract.test.js`、临时目录卫生 `tmp-hygiene.test.js`）、`Get-ChildItem "skills/mastergo-to-wpf/scripts/tests/*.tests.ps1" | ForEach-Object { pwsh -NoProfile -File $_.FullName }`（`mastergo-dsl-pipeline.tests.ps1` + `run-all-resume-identity.tests.ps1`）、`node skills/mastergo-to-wpf/scripts/adapters/mtslg-iocontrol/audit-mtslg-feishu-map.js <doc> <map>`。
+- 本地回归：`node --test "skills/mastergo-to-wpf/scripts/tests/*.test.js"`（跑满 `scripts/tests/` 下全部用例，含脚本复用门禁 `script-duplication.test.js`、文本换行口径 `text-newline.test.js`、文档预算 `doc-budget.test.js`、流水线契约 `pipeline-contract.test.js`、临时目录卫生 `tmp-hygiene.test.js`）、`Get-ChildItem "skills/mastergo-to-wpf/scripts/tests/*.tests.ps1" | ForEach-Object { pwsh -NoProfile -File $_.FullName }`（`mastergo-dsl-pipeline.tests.ps1` + `run-all-resume-identity.tests.ps1` + `run-all-library-selection.tests.ps1`）、`node skills/mastergo-to-wpf/scripts/adapters/mtslg-iocontrol/audit-mtslg-feishu-map.js <doc> <map>`。
 - GitLab MR 以 `data_ai/cicd` `main` 共享流水线作为唯一合并门禁；GitHub `plugin-cicd.yml` 只提供辅助审计，GitHub `plugin-release.yml` 单独发布 MasterGo 插件。共享作业定义和已核验提交见[维护指南 CI 覆盖](../../PLUGIN_MAINTAINER_GUIDE.md#共享流水线测试范围)。需要页面级 XML、DSL 或映射输入的坐标与来源校验由提交者在本地执行。
 
 ## 11. 维护约定

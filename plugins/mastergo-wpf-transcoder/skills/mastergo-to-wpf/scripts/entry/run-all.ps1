@@ -41,6 +41,9 @@ param(
     # 各路线用哪些脚本、真值源与产物路径由 references/adapters/<路线>/adapter.json 描述符给出，本文件不写死步内路径。
     [ValidateSet('mtslg-iocontrol', 'mw-wpf')]
     [string] $Mode = 'mtslg-iocontrol',
+    # 组件库：references/libraries/<库>/ 下的库表；一次运行只加载这一个库（同名族不会互串）。
+    # 解析顺序：显式 -Library > 环境变量 MASTERGO_LIBRARY > 默认 laser（不让默认值覆盖环境变量）。
+    [string] $Library = '',
     [string] $Progress = '1',
     [string] $StopAfter = '',
     [switch] $Overwrite,
@@ -60,6 +63,35 @@ Set-StrictMode -Version Latest
 
 # 布局：本文件在 <skill>/scripts/entry/ 下，脚本根是它的父目录，skill 根再上一层；工作目录即目标项目。
 if (-not $SkillRoot) { $SkillRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
+# 组件库：确认库表存在且已登记组件族（fail-closed），再把库名交给加载器（MASTERGO_LIBRARY 是唯一入口）。
+# 解析顺序：显式 -Library > 环境变量 MASTERGO_LIBRARY > 默认 laser。
+if (-not ($PSBoundParameters.ContainsKey('Library') -and $Library)) {
+    if ($env:MASTERGO_LIBRARY) { $Library = [string]$env:MASTERGO_LIBRARY }
+    else { $Library = 'laser' }
+}
+$LibraryDir = Join-Path (Join-Path $SkillRoot 'references/libraries') $Library
+$LibraryComponentsPath = Join-Path $LibraryDir 'components.json'
+if (-not (Test-Path -LiteralPath $LibraryComponentsPath)) {
+    throw "未知的组件库: $Library（缺 $LibraryComponentsPath）"
+}
+$LibraryComponents = Get-Content -LiteralPath $LibraryComponentsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$LibraryVariantCount = 0
+if ($LibraryComponents.PSObject.Properties['componentTemplates']) {
+    $LibraryCandidates = $LibraryComponents.componentTemplates
+    if ($LibraryCandidates -and $LibraryCandidates.PSObject.Properties['variants']) {
+        $LibraryVariantCount = @($LibraryCandidates.variants.PSObject.Properties).Count
+    }
+}
+if ($LibraryVariantCount -eq 0) {
+    $LibraryDisplay = $Library
+    $LibraryMetaPath = Join-Path $LibraryDir 'library.json'
+    if (Test-Path -LiteralPath $LibraryMetaPath) {
+        $LibraryMeta = Get-Content -LiteralPath $LibraryMetaPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($LibraryMeta.name) { $LibraryDisplay = [string]$LibraryMeta.name }
+    }
+    throw "组件库「$LibraryDisplay」($Library) 还没有登记组件族（缺 componentTemplates.variants），不能用于转换；请先在 libraries/$Library/components.json 登记族，或换一个库（-Library）。"
+}
+$env:MASTERGO_LIBRARY = $Library
 if (-not $ProjectRoot) { $ProjectRoot = (Get-Location).Path }
 if (-not (Test-Path -LiteralPath $ProjectRoot)) { New-Item -ItemType Directory -Force -Path $ProjectRoot | Out-Null }
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
@@ -91,6 +123,10 @@ function Get-AdapterScript {
 }
 $TemplateMap = Resolve-AdapterPath $Adapter.templateMap
 $TypeMap = Resolve-AdapterPath $Adapter.typeMap
+# 类型判定入口按所选库解析（描述符登记的是默认库的路径；换库时只换目录）。
+if ($Adapter.typeMap -match '^references/libraries/[^/]+/type-map\.json$') {
+    $TypeMap = Join-Path $SkillRoot ("references/libraries/" + $Library + "/type-map.json")
+}
 
 # 步骤表：Id / 名称 / 说明 / 契约（输入 → 产物 → 失败 → 怎么修）。
 # 前置依赖由下方 switch（按步骤名硬编码）表达，这里不重复声明。
@@ -521,7 +557,7 @@ $LayoutManifestJson = Join-Path $Inputs "$Target.layout-manifest.json"
 $BundleJson = Join-Path $Inputs "$Target.bundle.json"
 $DraftMappingJson = Join-Path $Work "$Target.mapping.draft.json"
 $MappingAuditJson = Join-Path $Generated "$Target.mapping.json"
-# 作业A 产物：类型判定（共享类型表口径）与布局产物；两者都发射进项目 Generated 目录便于逐页复核。
+# 作业A 产物：类型判定（库组件表口径）与布局产物；两者都发射进项目 Generated 目录便于逐页复核。
 $TypeAuditJson = Join-Path $Generated "$Target.component-types.json"
 $WpfLayoutJson = Join-Path $Generated "$Target.wpf-layout.json"
 $WpfLayoutReportJson = Join-Path $Inputs "$Target.wpf-layout.report.json"
@@ -731,7 +767,7 @@ foreach ($step in $Steps) {
                     $ledgerForDraft = $CandidateJson
                 }
                 if ($Mode -eq 'mw-wpf') {
-                    # 作业A：类型判定只读共享类型表（设计稿组件集/变体 → ControlType + 槽位），
+                    # 作业A：类型判定读所选库的 type-map.json（合并结构规则与库组件表，设计稿组件集/变体 → ControlType + 槽位），
                     # 不掺 IOContorl 的写入规则；属性怎么写由 `bundle` 那一步按 mw-wpf-map.json 决定。
                     Invoke-StepCommand -Label 'component types' -LogFile $log -File 'node' -Arguments @(
                         (Get-AdapterScript 'mapping'), '--dsl', $MappingDslJson,
@@ -756,7 +792,7 @@ foreach ($step in $Steps) {
                 Invoke-StepCommand -Label 'discover' -LogFile $log -File 'node' -Arguments @(
                     (Join-Path $ScriptsFolder 'adapters/mtslg-iocontrol/discover-mtslg-page-icon-map.js'), '--svg', $SvgJson,
                     '--mapping', $mappingForDiscover, '--confirmed', $confirmed,
-                    # 登记判据（iconPolicy / layoutRules.bottomBar）登记在共享类型表里：作业A 的写法表没有这些键。
+                    # 登记判据：iconPolicy 在所选库的 components.json，layoutRules.bottomBar 在结构规则表（作业A 的写法表没有这些键）。
                     '--template-map', $(if ($Mode -eq 'mw-wpf') { $TypeMap } else { $TemplateMap }),
                     '--dsl', $SnapshotJson, '--out', $CandidateJson) | Out-Null
                 # 登记结论由 discover 机械判定：这里把结论摘要带进步骤 note，模型不必再去翻文档判定表。
@@ -867,7 +903,7 @@ foreach ($step in $Steps) {
                     # 作业A 的产物装配复用同一套 Bundle（语言绑定 / 图标 / Layout 注册 / 宿主壳 / 审计），
                     # 只是把页面发射物从 IOContorl 页面 XML 换成真控件 View.xaml（Bundle 的 route 分支）。
                     $spec = Get-Content -LiteralPath $BundleJson -Raw -Encoding UTF8 | ConvertFrom-Json
-                    # 路线与 A 专属输入写进清单：类型判定用共享类型表，页面发射用 A 写法表 + 布局产物。
+                    # 路线与 A 专属输入写进清单：类型判定用库组件表，页面发射用 A 写法表 + 布局产物。
                     # ConvertFrom-Json 的对象不能再加属性，先按原字段复制成有序字典再追加。
                     $wpfSpec = [ordered]@{}
                     foreach ($property in $spec.PSObject.Properties) { $wpfSpec[$property.Name] = $property.Value }

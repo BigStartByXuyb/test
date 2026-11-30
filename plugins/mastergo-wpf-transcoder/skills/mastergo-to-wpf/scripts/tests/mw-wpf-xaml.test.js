@@ -156,7 +156,7 @@ function emitArgs(layoutPath, typesPath, outPath, extra = []) {
   assert.strictEqual(report.textPending.length, 0);
 }
 
-// 1b) 共享类型表已登记的选择控件与手动控制弹层：A 路线必须按已登记样式族正常发射。
+// 1b) 库组件表已登记的选择控件与手动控制弹层：A 路线必须按已登记样式族正常发射。
 {
   const layout = baseLayout();
   layout.regions[1].grid.cells = [
