@@ -43,6 +43,8 @@ param(
     [string] $Mode = 'mtslg-iocontrol',
     # 组件库：references/libraries/<库>/ 下的库表；一次运行只加载这一个库（同名族不会互串）。
     # 解析顺序：显式 -Library > 环境变量 MASTERGO_LIBRARY > 默认 laser（不让默认值覆盖环境变量）。
+    # -Library auto：按设计稿自动识别 —— 库要等 capture 产出设计稿快照后才定（按组件实例给每个库打分），
+    #   0 命中或并列即失败（不猜）；显式给库名时仍在启动时校验并 fail-closed（空库不会被悄悄换掉）。
     [string] $Library = '',
     [string] $Progress = '1',
     [string] $StopAfter = '',
@@ -63,35 +65,20 @@ Set-StrictMode -Version Latest
 
 # 布局：本文件在 <skill>/scripts/entry/ 下，脚本根是它的父目录，skill 根再上一层；工作目录即目标项目。
 if (-not $SkillRoot) { $SkillRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
-# 组件库：确认库表存在且已登记组件族（fail-closed），再把库名交给加载器（MASTERGO_LIBRARY 是唯一入口）。
+# 组件库：references/libraries/<库>/ 下的库表；一次运行只加载这一个库（同名族不会互串）。
 # 解析顺序：显式 -Library > 环境变量 MASTERGO_LIBRARY > 默认 laser。
+# -Library auto：库要等 capture 产出设计稿快照后才能定（见 Resolve-AutoComponentLibrary），
+# 这里只记下「待识别」；显式给的库名仍在下面启动时校验并 fail-closed。
 if (-not ($PSBoundParameters.ContainsKey('Library') -and $Library)) {
     if ($env:MASTERGO_LIBRARY) { $Library = [string]$env:MASTERGO_LIBRARY }
     else { $Library = 'laser' }
 }
-$LibraryDir = Join-Path (Join-Path $SkillRoot 'references/libraries') $Library
-$LibraryComponentsPath = Join-Path $LibraryDir 'components.json'
-if (-not (Test-Path -LiteralPath $LibraryComponentsPath)) {
-    throw "未知的组件库: $Library（缺 $LibraryComponentsPath）"
+$AutoLibrary = $Library -eq 'auto'
+if ($AutoLibrary) {
+    # 定库之前不让任何子进程读到上一次的库名（加载器缺省会回落到路线表 extends 指向的库）。
+    $Library = ''
+    Remove-Item Env:MASTERGO_LIBRARY -ErrorAction SilentlyContinue
 }
-$LibraryComponents = Get-Content -LiteralPath $LibraryComponentsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$LibraryVariantCount = 0
-if ($LibraryComponents.PSObject.Properties['componentTemplates']) {
-    $LibraryCandidates = $LibraryComponents.componentTemplates
-    if ($LibraryCandidates -and $LibraryCandidates.PSObject.Properties['variants']) {
-        $LibraryVariantCount = @($LibraryCandidates.variants.PSObject.Properties).Count
-    }
-}
-if ($LibraryVariantCount -eq 0) {
-    $LibraryDisplay = $Library
-    $LibraryMetaPath = Join-Path $LibraryDir 'library.json'
-    if (Test-Path -LiteralPath $LibraryMetaPath) {
-        $LibraryMeta = Get-Content -LiteralPath $LibraryMetaPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($LibraryMeta.name) { $LibraryDisplay = [string]$LibraryMeta.name }
-    }
-    throw "组件库「$LibraryDisplay」($Library) 还没有登记组件族（缺 componentTemplates.variants），不能用于转换；请先在 libraries/$Library/components.json 登记族，或换一个库（-Library）。"
-}
-$env:MASTERGO_LIBRARY = $Library
 if (-not $ProjectRoot) { $ProjectRoot = (Get-Location).Path }
 if (-not (Test-Path -LiteralPath $ProjectRoot)) { New-Item -ItemType Directory -Force -Path $ProjectRoot | Out-Null }
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
@@ -122,10 +109,69 @@ function Get-AdapterScript {
     return (Join-Path $ScriptsFolder $value)
 }
 $TemplateMap = Resolve-AdapterPath $Adapter.templateMap
-$TypeMap = Resolve-AdapterPath $Adapter.typeMap
+
 # 类型判定入口按所选库解析（描述符登记的是默认库的路径；换库时只换目录）。
-if ($Adapter.typeMap -match '^references/libraries/[^/]+/type-map\.json$') {
-    $TypeMap = Join-Path $SkillRoot ("references/libraries/" + $Library + "/type-map.json")
+function Resolve-LibraryTypeMap {
+    param([string] $Name)
+    $value = Resolve-AdapterPath $Adapter.typeMap
+    if ($Adapter.typeMap -match '^references/libraries/[^/]+/type-map\.json$') {
+        $value = Join-Path $SkillRoot ("references/libraries/" + $Name + "/type-map.json")
+    }
+    return $value
+}
+
+# 定库（唯一入口）：确认库表存在且已登记组件族（fail-closed），再把库名交给加载器
+# （MASTERGO_LIBRARY 是加载器的唯一入口）。显式选库与自动识别最后都走这里。
+function Use-ComponentLibrary {
+    param([string] $Name)
+    $dir = Join-Path (Join-Path $SkillRoot 'references/libraries') $Name
+    $componentsPath = Join-Path $dir 'components.json'
+    if (-not (Test-Path -LiteralPath $componentsPath)) {
+        throw "未知的组件库: $Name（缺 $componentsPath）"
+    }
+    $display = $Name
+    $metaPath = Join-Path $dir 'library.json'
+    if (Test-Path -LiteralPath $metaPath) {
+        $meta = Get-Content -LiteralPath $metaPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($meta.PSObject.Properties['name'] -and $meta.name) { $display = [string]$meta.name }
+    }
+    $components = Get-Content -LiteralPath $componentsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $variantCount = 0
+    if ($components.PSObject.Properties['componentTemplates']) {
+        $libraryCandidates = $components.componentTemplates
+        if ($libraryCandidates -and $libraryCandidates.PSObject.Properties['variants']) {
+            $variantCount = @($libraryCandidates.variants.PSObject.Properties).Count
+        }
+    }
+    if ($variantCount -eq 0) {
+        throw "组件库「$display」($Name) 还没有登记组件族（缺 componentTemplates.variants），不能用于转换；请先在 libraries/$Name/components.json 登记族，或换一个库（-Library）。"
+    }
+    $script:Library = $Name
+    $script:TypeMap = Resolve-LibraryTypeMap $Name
+    $env:MASTERGO_LIBRARY = $Name
+    # 图形客户端按这一行认「这次实际用了哪个库」（前缀 + 全角括号是约定，改格式要同步 lib/run.js 的解析）。
+    Write-Output ("组件库: {0}（{1}）" -f $Name, $display)
+}
+
+# 自动识别：capture 产出快照之后，按快照里的组件实例给每个已登记库打分（scripts/core/detect-library.js），
+# 选中命中数最高的库；0 命中或并列一律失败（不猜），错误原话由检测脚本给出。
+function Resolve-AutoComponentLibrary {
+    param([string] $DslPath)
+    $out = Join-Path $Work 'detect-library.json'
+    $log = Join-Path $StepLogs '00-detect-library.log'
+    $librariesDir = Join-Path $SkillRoot 'references/libraries'
+    Invoke-StepCommand -Label '自动选库' -LogFile $log -File 'node' -Arguments @(
+        (Join-Path $ScriptsFolder 'core/detect-library.js'),
+        '--dsl', $DslPath, '--libraries', $librariesDir, '--out', $out) | Out-Null
+    $picked = Get-Content -LiteralPath $out -Raw -Encoding UTF8 | ConvertFrom-Json
+    # 识别依据随日志留一行：每个候选库各命中多少（同一个库不同设计稿的命中数放在一起看不清时，从这里对）。
+    $scoreText = (@($picked.scores) | ForEach-Object { "$($_.id) $($_.matched)/$($picked.total)" }) -join '，'
+    Write-Output ("自动选库: " + $scoreText)
+    Use-ComponentLibrary -Name ([string]$picked.library)
+}
+
+if (-not $AutoLibrary) {
+    Use-ComponentLibrary -Name $Library
 }
 
 # 步骤表：Id / 名称 / 说明 / 契约（输入 → 产物 → 失败 → 怎么修）。
@@ -665,6 +711,14 @@ Write-Output ("Target: {0}   LayerId: {1}   Ui: {2}{3}" -f $Target, $LayerId, $U
 Write-Output ("区间: {0}({1}) → {2}({3})" -f $StartStep.Id, $StartStep.Name, $EndStep.Id, $EndStep.Name)
 Write-Output ''
 
+# 自动选库要有设计稿快照：从 capture 之后续跑时，快照已经在了，开跑前就定库；
+# 从 fetch/capture 起跑时，等 capture 产出快照再定（见 capture 分支）。
+# 只跑到 fetch/capture 的区间（-StopAfter）不会用到库，也不需要识别。
+if ($AutoLibrary -and $StartStep.Id -gt 2 -and $EndStep.Id -gt 2) {
+    Assert-File $SnapshotJson "缺少 $SnapshotJson：自动选库需要设计稿快照，请先跑 -Progress capture"
+    Resolve-AutoComponentLibrary -DslPath $SnapshotJson
+}
+
 $results = New-Object System.Collections.Generic.List[object]
 $warnings = New-Object System.Collections.Generic.List[string]
 
@@ -742,6 +796,10 @@ foreach ($step in $Steps) {
                 $coverage = Get-Content -LiteralPath $CoverageJson -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($coverage.status -ne 'complete') { throw "覆盖校验未通过: status=$($coverage.status)（日志: $log）" }
                 $note = "节点 $($coverage.capturedNodeCount)"
+                # 自动选库：快照刚产出，按它给每个已登记库打分（只跑到 capture 的区间不需要库）。
+                if ($AutoLibrary -and -not $Library -and $EndStep.Id -gt 2) {
+                    Resolve-AutoComponentLibrary -DslPath $SnapshotJson
+                }
             }
             'svg' {
                 Invoke-StepCommand -Label 'extractSvg' -LogFile $log -File 'node' -Arguments @(

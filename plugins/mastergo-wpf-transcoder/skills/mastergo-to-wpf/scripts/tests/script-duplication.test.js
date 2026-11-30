@@ -60,6 +60,8 @@ assert.match(noReason.stderr, /必须写 reason/);
 // 6) 共享模块必须真的被需要的脚本 require（抽了 lib 又抄回脚本里 = 违规）。
 const requiredBy = [
   ["lib/project-csproj.js", ["entry/gen-mastergo-page-bundle.js", "host/gen-mw-wpf-page.js"]],
+  ["lib/family-match.js",
+    ["adapters/mtslg-iocontrol/gen-mtslg-mapping-from-dsl.js", "core/detect-library.js"]],
   ["adapters/mtslg-iocontrol/lib/iocontrol-map-rules.js",
     ["adapters/mtslg-iocontrol/gen-iocontrol-xml.js", "adapters/mtslg-iocontrol/validate-iocontrol-provenance.js"]],
   ["adapters/mtslg-iocontrol/lib/icon-ownership.js",

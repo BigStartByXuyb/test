@@ -29,6 +29,12 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "默认库 laser 的 -List 失败：$output"
     }
+
+    # 3) -Library auto：-List 只回步骤契约，不在启动阶段定库（自动识别要等 capture 产出快照）。
+    $output = & pwsh -NoProfile -File $RunAll -ProjectRoot $Project -Target LibSelect -Mode mw-wpf -Library auto -List 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) {
+        throw "-Library auto 的 -List 失败（它不该在启动阶段选库）：$output"
+    }
 }
 finally {
     if ($previous) { $env:MASTERGO_LIBRARY = $previous } else { Remove-Item Env:MASTERGO_LIBRARY -ErrorAction SilentlyContinue }
